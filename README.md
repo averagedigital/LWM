@@ -1,8 +1,12 @@
 # LWM — Latent Workspace Model
 
-PyTorch experiments in parallel computation and learned routing. The arithmetic
-models exchange messages between decimal columns. The graph models execute
-operations on shuffled nodes and can stop updating resolved nodes.
+**Can a neural network learn to organize its own computation?**
+
+LWM explores how a network can develop and revise a solution in a shared
+workspace of hidden states. A separate readout turns the current state into
+an answer. The experiments below test individual parts of this architecture.
+
+[Read the research manifesto](docs/manifesto.md)
 
 | Experiment | Task | Guide |
 | --- | --- | --- |
