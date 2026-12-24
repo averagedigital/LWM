@@ -1,69 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="490" viewBox="0 0 1080 490" role="img" aria-labelledby="title description">
-  <title id="title">TESSERA — Adaptive latent workspace</title>
-  <desc id="description">A convolutional encoder supplies image features to recurrent slots. Each task can exit independently. Pending tasks continue with a learned keep, split or merge step for up to eight rounds.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="650" viewBox="0 0 1080 650" role="img" aria-labelledby="title description">
+  <title id="title">TESSERA — one round of the adaptive core</title>
+  <desc id="description">Slots attend to encoded inputs and pending tasks. A router selects messages and a gate selects updates. Each task pools the resulting slots and decides when to exit. If tasks remain, slots can split or merge before the next round.</desc>
   <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" fill="#33465b"/>
-    </pattern>
-    <linearGradient id="background" x2="1" y2="1">
-      <stop stop-color="#122334"/><stop offset="1" stop-color="#09101d"/>
-    </linearGradient>
-    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-      <path d="M0 0 7 3.5 0 7Z" fill="#62e9cf"/>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#171717"/>
     </marker>
-    <rect id="tile" width="16" height="16" rx="3"/>
-    <rect id="slot" x="-14" y="-14" width="28" height="28" rx="6" stroke="#7cf5db" fill="#1a534f" stroke-width="2"/>
     <style>
-      text {font-family:Arial,Helvetica,sans-serif}
-      .label {font-size:15px;letter-spacing:2px;fill:#91afc8;font-weight:700}
-      .name {font-size:23px;font-weight:700}
-      .detail {font-size:18px;fill:#b8cce0}
-      .line {stroke:#62e9cf;stroke-width:2;fill:none;marker-end:url(#arrow)}
-      .panel {fill:#122235;stroke:#395068;stroke-width:1.5}
+      text {font-family:Helvetica,Arial,sans-serif;fill:#171717}
+      .node {font-size:23px;font-weight:600}
+      .note {font-size:19px;fill:#505050}
+      .flow {stroke:#171717;stroke-width:1.6;fill:none;marker-end:url(#arrow)}
     </style>
   </defs>
-  <rect width="1080" height="490" rx="22" fill="url(#background)"/>
-  <rect width="1080" height="490" rx="22" fill="url(#grid)" opacity=".55"/>
-  <g transform="translate(46 38)" fill="#66efd2">
-    <use href="#tile"/><use href="#tile" x="20"/><use href="#tile" x="40" fill="#ffb57d"/>
-    <use href="#tile" y="20" fill="#307873"/><use href="#tile" x="20" y="20"/>
-    <use href="#tile" x="20" y="40"/><use href="#tile" x="40" y="40" fill="#307873"/>
-  </g>
-  <text x="123" y="86" fill="#f6f9ff" font-size="54" font-weight="700" letter-spacing="5">TESSERA</text>
-  <text x="1034" y="76" text-anchor="end" font-size="27" fill="#b8cce0">Adaptive latent workspace</text>
-  <path d="M46 121H1034" stroke="#364b60"/>
-  <g text-anchor="middle" fill="#f6f9ff">
-    <text class="label" x="151" y="164">IMAGE ENCODER</text>
-    <text class="label" x="510" y="164">SHARED WORKSPACE</text>
-    <text class="label" x="916" y="164">INDEPENDENT EXITS</text>
-    <rect class="panel" x="46" y="193" width="210" height="172" rx="16"/>
-    <g transform="translate(123 214)" fill="#6887ad">
-      <use href="#tile"/><use href="#tile" x="20" fill="#b6ceea"/><use href="#tile" x="40"/>
-      <use href="#tile" y="20" fill="#435e80"/><use href="#tile" x="20" y="20"/><use href="#tile" x="40" y="20" fill="#b6ceea"/>
-      <use href="#tile" y="40"/><use href="#tile" x="20" y="40" fill="#435e80"/><use href="#tile" x="40" y="40"/>
-    </g>
-    <text class="name" x="151" y="308">CNN</text>
-    <text class="detail" x="151" y="339">256 × 64 features</text>
-    <rect x="334" y="193" width="352" height="172" rx="16" fill="#0f2c33" stroke="#459e93" stroke-width="1.5"/>
-    <path d="M396 251 465 226 551 251 624 226M396 251H551M465 226H624M465 226Q530 303 624 226" stroke="#549f98" stroke-width="2" fill="none"/>
-    <use href="#slot" x="396" y="251"/><use href="#slot" x="465" y="226"/>
-    <use href="#slot" x="551" y="251"/><use href="#slot" x="624" y="226"/>
-    <text class="name" x="510" y="308">Routing + GRU</text>
-    <text class="detail" x="510" y="339">4 initial slots · 16 maximum</text>
-    <rect class="panel" x="798" y="186" width="236" height="52" rx="12"/>
-    <rect class="panel" x="798" y="253" width="236" height="52" rx="12"/>
-    <rect class="panel" x="798" y="320" width="236" height="52" rx="12"/>
-    <g class="name">
-      <text x="916" y="220">Species</text>
-      <text x="916" y="287">Breed</text>
-      <text x="916" y="354">Mask</text>
-    </g>
-    <path class="line" d="M256 279H328"/>
-    <path class="line" d="M686 279H792"/>
-    <path class="line" d="M742 279V212H792"/>
-    <path class="line" d="M742 279V346H792"/>
-    <path class="line" d="M665 365V424Q665 437 652 437H368Q355 437 355 424V372" stroke-dasharray="6 5"/>
-    <text x="510" y="416" font-size="20" font-weight="700" fill="#71edd5">Keep · Split · Merge</text>
-    <text x="916" y="432" font-size="19" fill="#ffbf8c">Up to 8 rounds</text>
+  <rect width="1080" height="650" fill="white"/>
+  <text x="42" y="67" font-size="46" font-weight="700" letter-spacing="-2">TESSERA</text>
+  <text x="1038" y="64" text-anchor="end" font-size="23">Adaptive core / one round</text>
+  <path d="M42 92H1038" stroke="#171717"/>
+  <g text-anchor="middle">
+    <text class="node" x="315" y="141">Latent slots</text>
+    <text class="note" x="315" y="168">4 learned initial states</text>
+    <text class="node" x="759" y="141">Encoded inputs</text>
+    <text class="note" x="759" y="168">+ pending task embeddings</text>
+    <path class="flow" d="M315 184V215H419"/>
+    <path class="flow" d="M759 184V215H661"/>
+    <text class="node" x="540" y="223">Cross-attention</text>
+    <text class="note" x="540" y="249">Slot state h · input read r</text>
+    <path class="flow" d="M540 264V282H340V311"/>
+    <path class="flow" d="M540 264V282H740V311"/>
+    <text class="node" x="340" y="343">Message routing</text>
+    <text class="note" x="340" y="371">Route from h + r</text>
+    <text class="node" x="740" y="343">Update gate</text>
+    <text class="note" x="740" y="371">Gate from [h, r]</text>
+    <path class="flow" d="M540 282V399"/>
+    <path class="flow" d="M340 386V425H415"/>
+    <path class="flow" d="M740 386V425H665"/>
+    <text class="node" x="540" y="433">GRU + LayerNorm</text>
+    <text class="note" x="540" y="462">Update with r + messages</text>
+    <path class="flow" d="M540 479V527"/>
+    <path class="flow" d="M540 494H210V527"/>
+    <text class="note" x="329" y="483">Slot states</text>
+    <text class="node" x="540" y="559">Per-task readout</text>
+    <text class="note" x="540" y="587">Weighted sum + stop decision</text>
+    <path class="flow" d="M664 551H831"/>
+    <text class="note" x="747" y="534">Ready</text>
+    <text class="node" x="931" y="559">Decode</text>
+    <text class="note" x="931" y="587">One output</text>
+    <path class="flow" d="M416 551H279" stroke-dasharray="5 4"/>
+    <text class="note" x="348" y="534">Pending</text>
+    <text class="node" x="161" y="559">Keep, split, merge</text>
+    <text class="note" x="161" y="587">1–16 live slots</text>
+    <path class="flow" d="M161 528V495H62V145H193"/>
+    <text class="note" transform="translate(48 321) rotate(-90)">Next round</text>
   </g>
 </svg>

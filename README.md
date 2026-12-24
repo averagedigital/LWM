@@ -1,4 +1,4 @@
-[![TESSERA — Adaptive latent workspace with a shared recurrent core and independent species, breed and mask outputs](docs/tessera.svg)](docs/modules.md#reference-architecture)
+[![TESSERA — one round of the adaptive core](docs/tessera.svg)](docs/modules.md#reference-architecture)
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -7,20 +7,28 @@
   <a href="docs/manifesto.md">Manifesto</a>
 </p>
 
-**TESSERA is a neural architecture that learns which hidden states to update,
-how they exchange information and when each output is ready.**
+**TESSERA explores how a shared workspace can process several inputs and
+let each output decide when it is ready.**
 
-In the [Oxford-IIIT Pet model](vision/segmentation/model.py), a single photo
-can produce a foreground mask while the network continues to refine its breed
-prediction. Each task reads from the same workspace and exits independently.
-The next round receives the hidden states and the list of unfinished tasks.
-Predictions never feed back into the workspace.
+The [multimodal design](docs/manifesto.md#one-core-interchangeable-inputs-and-outputs)
+pairs interchangeable encoders and decoders with one recurrent core.
+The [image-question model](vision/reasoning.py) combines text and images
+in a fixed workspace. The [adaptive reference](vision/segmentation/model.py)
+uses one image and three independent outputs. Audio remains a research goal.
 
-| What changes | How it works |
-| --- | --- |
-| **Width** | Four initial slots can split or merge, with up to 16 live slots. |
-| **Connections** | Each slot reads image features and receives messages over learned links. |
-| **Depth** | A shared GRU updates selected slots for up to eight rounds. Each task learns its own stopping rule. |
+## Inside the core
+
+1. **Read.** Each slot attends to encoded inputs conditioned on the tasks still open.
+2. **Route.** A learned router selects directed links between slots. A separate gate
+   selects which slots to update.
+3. **Update.** A shared GRU combines the input read and incoming messages with
+   the previous state. Inactive slots stay available to other slots.
+4. **Read out.** Each task weights the slots and decides whether to decode.
+   If any task remains open, the workspace can split or merge slots before
+   the next round. Predictions never feed back into the core.
+
+The diagram shows inference in the reference configuration. It starts with
+four slots, allows up to sixteen and forces unfinished tasks to exit on round eight.
 
 [Core API](docs/modules.md#interfaces) · [Value and Selector heads](docs/modules.md#decision-heads-and-controls) · [Training protocol](vision/segmentation/README.md#matched-training-steps)
 
