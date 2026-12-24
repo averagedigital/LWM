@@ -37,3 +37,40 @@ exit counts, mean steps, updates and active links, plus the fraction that
 requested another step at the cap. The random control computes expected
 correct predictions over permutations of the measured exit rounds. It
 preserves the round histogram, not necessarily the same number of slot updates.
+
+## CIFAR-100 scaling
+
+Extract the [binary archive](https://www.cs.toronto.edu/~kriz/cifar.html)
+under `runs/vision`. Training requires CUDA with BF16 support.
+
+```sh
+python -m vision.scaling runs/vision/cifar-100-binary runs/vision/cifar
+python -m vision.scaling runs/vision/cifar-100-binary runs/vision/cifar --measure
+```
+
+Use a fresh output directory for training. At each width a Transformer and
+16-slot workspaces with one or four rounds train for 12 epochs with matched
+batches and flips across three seeds. Only the final round is supervised.
+The JSON lines include correct fine labels out of 10,000. Run measurement
+separately on an idle GPU for FP32 batch timings and incremental memory
+as defined above. Equal updates do not imply equal FLOPs.
+
+## Image questions
+
+Place the original [COCO](https://cocodataset.org/#download) archives
+`val2017.zip`, `annotations_trainval2017.zip` and [VQA v2](https://visualqa.org/download.html)
+archives `v2_Questions_Val_mscoco.zip`, `v2_Annotations_Val_mscoco.zip`
+in one directory. Use CUDA and a fresh output directory.
+
+```sh
+python -m pip install -r vision/segmentation/requirements.txt
+python -m vision.reasoning runs/vision/coco runs/vision/reasoning
+```
+
+The custom split uses 4,000 training and 1,000 held-out images at 64×64.
+Each split balances labels by family. Generated questions use non-crowd
+object counts (1, 2, 3+), unequal count comparisons, horizontal order of
+single instances and box centers in quadrants. Human yes/no questions use
+exact match against the VQA `multiple_choice_answer` field. Scores are specific to this
+split. Compare each family against question-only accuracy and the same
+model with cyclically permuted test images to check for language bias.
