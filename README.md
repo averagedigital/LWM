@@ -6,6 +6,12 @@ LWM explores how a network can develop and revise a solution in a shared
 workspace of hidden states. A separate readout turns the current state into
 an answer. The experiments below test individual parts of this architecture.
 
+Start with the [reference architecture](docs/modules.md#reference-architecture)
+for the adaptive workspace, independent task exits and the
+[Value and Selector controls](docs/modules.md#decision-heads-and-controls).
+The [matched training protocol](vision/segmentation/README.md#matched-training-steps)
+defines the quality comparison for species, breed and segmentation.
+
 [Research manifesto](docs/manifesto.md) · [Module map and core API](docs/modules.md)
 
 | Experiment | Task | Guide |

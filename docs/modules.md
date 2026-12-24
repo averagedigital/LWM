@@ -1,5 +1,72 @@
 # LWM module map
 
+## Reference architecture
+
+The quality reference is the multi-output adaptive workspace implemented by
+[Pets](../vision/segmentation/model.py). Use the `adaptive` configuration of
+[convergence](../vision/segmentation/convergence.py) for the
+[matched training protocol](../vision/segmentation/README.md#matched-training-steps).
+The [pinned implementation](https://github.com/averagedigital/LWM/tree/c45ebf4cd37ba9749bdad8a17e2b4b9891b63283)
+defines the baseline. Its encoder and output shapes are specific to Oxford-IIIT Pet.
+
+```text
+64×64 RGB → CNN → 256 evidence vectors of width 64
+                         ↓ + pending task embeddings
+four learned slots → Transition → weighted summary per task
+                        ↑                ↓
+                        │         independent stop decisions
+                        │                ├─ ready → decode once
+                        └─ Population ←──┘  pending → another round
+```
+
+- [Transition](../core/adaptive.py) reads evidence with four attention heads.
+  It selects directed links and slot updates, aggregates messages and applies
+  a shared GRU cell with layer normalization. Skipped slots remain readable.
+- [Population](../core/dynamic.py) keeps, splits or merges live slots between
+  rounds. At least one survives. Capacity is 16. The same transition weights
+  apply for up to eight rounds.
+- Each task has its own slot weights, stop logit and decoder. Once a task
+  exits, its prediction is final. Remaining tasks change the evidence through
+  their pending flags. Decoded outputs never enter the recurrence. The mask
+  decoder also reads the original spatial features.
+- Train a `model = Pets()` instance with `model.loss(x, targets, rounds=8, price=0.)`. Each task's loss is
+  weighted by its probability of reaching and exiting that round. Training
+  uses soft survival probabilities. At inference `model.eval().predict(x, 8)`
+  uses binary pending flags and forces any remaining exits on round eight.
+  The separate six-epoch training command uses a different compute penalty.
+
+### Decision heads and controls
+
+[Value and Selector](../vision/segmentation/decisions.py) provide alternative
+readouts for a frozen, uniformly supervised workspace. Value predicts the
+next round's reduction in task loss. Selector ranks prior contexts per task.
+Together they choose the highest-ranked context seen before or at the stop.
+These heads use an all-tasks-pending trajectory. Attaching their checkpoints
+to the independent-exit model changes the input distribution.
+
+Use the matching `paired{seed}.pt` from the linked decision-head protocol.
+Load `base` into `Pets` and each of `value` and `selector` into its own
+`Scores` instance. With all modules in evaluation mode,
+`route(base, x, 8, value=value)` uses learned stopping and
+`route(base, x, 8, selector=selector)` uses the full history.
+Passing both enables joint stopping and selection. The return values
+are predictions, chosen rounds and stopping rounds.
+
+Compare the native exits with a forced first round on the same weights.
+For the [decision-head protocol](../vision/segmentation/README.md#joint-stopping-selection-and-depth-distillation),
+compare against validation-selected fixed exits on its own backbone.
+Compare distillation with a copy given the same fine-tuning without the
+teacher loss. Report global foreground IoU, species and breed accuracy
+separately across paired seeds. Latency is outside the quality criterion.
+
+[Width scaling](../vision/scaling.py) and [image questions](../vision/reasoning.py)
+use the fixed 16-slot `LatentWorkspace` with attention between slots.
+Their measurements do not establish how the dynamic population scales.
+The [tabular transfer](../transfer/classification.py) and adaptive
+classification experiments use a separate `Adaptive` policy.
+
+## Interfaces
+
 The shared core takes encoded evidence shaped `[batch, items, features]`.
 The task adapter decides what an item means. A visual item can be a patch
 and a tabular item can be a feature. The transfer benchmark reuses frozen visual weights.
@@ -17,7 +84,7 @@ and a tabular item can be a feature. The transfer benchmark reuses frozen visual
 | Text experiments | [latent](../latent/README.md) | Character generation and optional frozen decoder experiments. |
 | Earlier task-specific models | [arithmetic](../arithmetic/README.md), [v3](../v3/README.md), [v4](../v4/README.md), [loops](../loops/README.md) | Standalone benchmarks with their original import paths. |
 
-## Learned decisions
+## Single-output Adaptive policy
 
 Slots read from the evidence at each round. Learned binary decisions select
 incoming edges and GRU updates. An inactive slot retains its previous value
