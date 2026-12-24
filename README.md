@@ -1,0 +1,39 @@
+# LWM — Latent Workspace Model
+
+PyTorch experiments in parallel computation and learned routing. The arithmetic
+models exchange messages between decimal columns. The graph models execute
+operations on shuffled nodes and can stop updating resolved nodes.
+
+| Experiment | Task | Guide |
+| --- | --- | --- |
+| Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |
+| Graphs | Pointer chasing, reachability, Boolean circuits, aliases and small programs | [Benchmark and validation](v3/README.md) |
+
+## Quick start
+
+Use Python 3.12. Run commands from the repository root.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q
+```
+
+Unit tests run on CPU. The training and evaluation scripts require CUDA.
+To train the graph workspace with one seed and evaluate its checkpoints, run
+
+```sh
+python -m v3.benchmark --models anchored --seeds 17 --skips --out runs/graphs
+python -m v3.validate runs/graphs
+```
+
+The benchmark generates synthetic data locally. Use a new output directory
+for each run. Checkpoints and metrics are local outputs. No pretrained
+weights are included.
+
+## Scope
+
+Graph inputs contain operation codes and explicit references. The recurrent
+models use intermediate execution labels. The benchmark measures execution
+on structured inputs and does not evaluate natural language generation.
