@@ -4,8 +4,11 @@ from torch import nn
 
 
 class Population(nn.Module):
-    def __init__(self, width, capacity):
+    def __init__(self, width, capacity, *, actions="both"):
         super().__init__()
+        if actions not in ("both", "split", "merge"):
+            raise ValueError(actions)
+        self.actions = actions
         self.capacity = capacity
         self.action = nn.Linear(width, 3)
         self.child = nn.Linear(width, width)
@@ -14,6 +17,8 @@ class Population(nn.Module):
     def forward(self, h, valid):
         # At least one survivor per sample. Only survivors can receive merges.
         logits = self.action(h)
+        if self.actions != "both":
+            logits[..., 2 if self.actions == "split" else 1] = -torch.inf
         prob = logits.softmax(-1)
         merge = (logits.argmax(-1) == 2) & valid
         anchor = prob[..., 2].masked_fill(~valid, torch.inf).argmin(1, keepdim=True)
