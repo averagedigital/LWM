@@ -42,26 +42,30 @@ class Pets(nn.Module):
         mask = (pixels @ z[..., None]).reshape(-1, 1, 16, 16)
         return F.interpolate(mask, size=64, mode="bilinear", align_corners=False)[:, 0]
 
+    def errors(self, context, pixels, targets):
+        errors = []
+        for i in range(3):
+            z = self.decode(i, context[:, i], pixels)
+            y = targets[i]
+            if i == 2:
+                error = F.binary_cross_entropy_with_logits(z, y.float().clamp_min(0), reduction="none")
+                error = (error*(y >= 0)).sum((1, 2))/(y >= 0).sum((1, 2)).clamp_min(1)
+            else:
+                error = F.cross_entropy(z, y, reduction="none")
+            errors.append(error)
+        return torch.stack(errors, 1)
+
     def loss(self, x, targets, rounds, price):
         pixels, h, valid = self.start(x, rounds)
         survival = x.new_ones(len(x), 3)
         loss = 0.
         for t in range(rounds):
             h, context = self.advance(pixels, h, valid, survival)
-            errors, probs = [], []
-            for i, stop in enumerate(self.stop):
-                z = self.decode(i, context[:, i], pixels)
-                y = targets[i]
-                if i == 2:
-                    error = F.binary_cross_entropy_with_logits(z, y.float().clamp_min(0), reduction="none")
-                    error = (error*(y >= 0)).sum((1, 2))/(y >= 0).sum((1, 2)).clamp_min(1)
-                else:
-                    error = F.cross_entropy(z, y, reduction="none")
-                errors.append(error)
-                probs.append(stop(context[:, i]).sigmoid())
+            errors = self.errors(context, pixels, targets)
+            probs = [stop(context[:, i]).sigmoid() for i, stop in enumerate(self.stop)]
             halt = torch.cat(probs, 1) if t+1 < rounds else 1.
             cost = 1 + valid.sum(1, keepdim=True)/self.population.capacity
-            loss = loss + (survival*(halt*torch.stack(errors, 1) + price*cost)).mean()
+            loss = loss + (survival*(halt*errors + price*cost)).mean()
             if t+1 < rounds:
                 survival = survival*(1-halt)
                 if not self.fixed:

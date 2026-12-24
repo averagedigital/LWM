@@ -52,21 +52,27 @@ def scores(out, targets):
     return acc + [float((pred & truth).sum() / (pred | truth).sum())]
 
 
-def run(root, output, seed, *, free=False, fixed=False):
-    torch.manual_seed(seed)
-    train, test = splits(root)
-    x, *y = load(root, train)
+def fit(x, y, fixed, objective):
     model = Pets(fixed=fixed).cuda()
     opt = torch.optim.AdamW(model.parameters(), lr=.002)
     for epoch in range(6):
         for ids in torch.randperm(len(x), device=x.device).split(128):
             opt.zero_grad()
-            loss = model.loss(x[ids], [t[ids] for t in y], 8, 0. if free else .002)
+            loss = objective(model, x[ids], [t[ids] for t in y], 8)
             loss.backward()
             opt.step()
         if not torch.isfinite(loss):
             raise RuntimeError("nonfinite loss")
         print(json.dumps(dict(epoch=epoch+1, loss=loss.item())), flush=True)
+    return model
+
+
+def run(root, output, seed, *, free=False, fixed=False):
+    torch.manual_seed(seed)
+    train, test = splits(root)
+    x, *y = load(root, train)
+    price = 0. if free else .002
+    model = fit(x, y, fixed, lambda m, batch, targets, n: m.loss(batch, targets, n, price))
     with output.open("xb") as file:
         torch.save(model.state_dict(), file)
     model.eval()
