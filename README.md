@@ -6,10 +6,13 @@ LWM explores how a network can develop and revise a solution in a shared
 workspace of hidden states. A separate readout turns the current state into
 an answer. The experiments below test individual parts of this architecture.
 
-[Read the research manifesto](docs/manifesto.md)
+[Research manifesto](docs/manifesto.md) · [Module map and core API](docs/modules.md)
 
 | Experiment | Task | Guide |
 | --- | --- | --- |
+| Vision | Classification, learned routing and early exits | [Fashion-MNIST](vision/README.md) |
+| Tabular | Regression with adaptive slots and classical controls | [Regression](tabular/README.md) |
+| Text | Character generation and prompt memory compression | [Text experiments](latent/README.md) |
 | Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |
 | Graphs | Pointer chasing, reachability, Boolean circuits, aliases and small programs | [Benchmark and validation](v3/README.md) |
 | Answer-only graphs | Learn from one queried bit with optional reference encoding | [Training and validation](v4/README.md) |
@@ -34,15 +37,15 @@ python -m v3.benchmark --models anchored --seeds 17 --skips --out runs/graphs
 python -m v3.validate runs/graphs
 ```
 
-The benchmark generates synthetic data locally. Use a new output directory
+The graph benchmark generates synthetic data locally. Use a new output directory
 for each run. Checkpoints and metrics are local outputs. No pretrained
 weights are included.
 
 ## Scope
 
 Graph inputs contain operation codes and explicit references. The v3 recurrent
-models use intermediate execution labels. The v4 objective uses only the queried answer. The benchmark measures execution
-on structured inputs and does not evaluate natural language generation.
+models use intermediate execution labels. The v4 objective uses only the queried answer. The graph benchmark measures execution
+on structured inputs. The separate text experiments use autoregressive decoders.
 
 ## License
 
