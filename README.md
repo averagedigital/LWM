@@ -1,29 +1,28 @@
-# LWM — Latent Workspace Model
+[![TESSERA — Adaptive latent workspace with a shared recurrent core and independent species, breed and mask outputs](docs/tessera.svg)](docs/modules.md#reference-architecture)
 
-**Can a neural network learn to organize its own computation?**
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/modules.md#reference-architecture">Architecture</a> ·
+  <a href="#experiments">Experiments</a> ·
+  <a href="docs/manifesto.md">Manifesto</a>
+</p>
 
-LWM explores how a network can develop and revise a solution in a shared
-workspace of hidden states. A separate readout turns the current state into
-an answer. The experiments below test individual parts of this architecture.
+**TESSERA is a neural architecture that learns which hidden states to update,
+how they exchange information and when each output is ready.**
 
-Start with the [reference architecture](docs/modules.md#reference-architecture)
-for the adaptive workspace, independent task exits and the
-[Value and Selector controls](docs/modules.md#decision-heads-and-controls).
-The [matched training protocol](vision/segmentation/README.md#matched-training-steps)
-defines the quality comparison for species, breed and segmentation.
+In the [Oxford-IIIT Pet model](vision/segmentation/model.py), a single photo
+can produce a foreground mask while the network continues to refine its breed
+prediction. Each task reads from the same workspace and exits independently.
+The next round receives the hidden states and the list of unfinished tasks.
+Predictions never feed back into the workspace.
 
-[Research manifesto](docs/manifesto.md) · [Module map and core API](docs/modules.md)
+| What changes | How it works |
+| --- | --- |
+| **Width** | Four initial slots can split or merge, with up to 16 live slots. |
+| **Connections** | Each slot reads image features and receives messages over learned links. |
+| **Depth** | A shared GRU updates selected slots for up to eight rounds. Each task learns its own stopping rule. |
 
-| Experiment | Task | Guide |
-| --- | --- | --- |
-| Vision | Classification, learned routing and early exits | [Fashion-MNIST](vision/README.md) |
-| Segmentation | Dynamic states and independent species, breed and mask outputs | [Oxford-IIIT Pet](vision/segmentation/README.md) |
-| Tabular | Regression with adaptive slots and classical controls | [Regression](tabular/README.md) |
-| Text | Character generation and prompt memory compression | [Text experiments](latent/README.md) |
-| Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |
-| Graphs | Pointer chasing, reachability, Boolean circuits, aliases and small programs | [Benchmark and validation](v3/README.md) |
-| Answer-only graphs | Learn from one queried bit with optional reference encoding | [Training and validation](v4/README.md) |
-| Loops | Shared layers, scheduling and controlled Russian queries | [Comparison and CPU example](loops/README.md) |
+[Core API](docs/modules.md#interfaces) · [Value and Selector heads](docs/modules.md#decision-heads-and-controls) · [Training protocol](vision/segmentation/README.md#matched-training-steps)
 
 ## Quick start
 
@@ -48,11 +47,22 @@ The graph benchmark generates synthetic data locally. Use a new output directory
 for each run. Checkpoints and metrics are local outputs. No pretrained
 weights are included.
 
-## Scope
+## Experiments
 
-Graph inputs contain operation codes and explicit references. The v3 recurrent
-models use intermediate execution labels. The v4 objective uses only the queried answer. The graph benchmark measures execution
-on structured inputs. The separate text experiments use autoregressive decoders.
+Each benchmark tests a different part of the architecture. The scaling and
+image-question experiments use a fixed population of 16 slots.
+
+| Task | What the benchmark tests | Guide |
+| --- | --- | --- |
+| Segmentation | Dynamic slots and independent task exits | [Oxford-IIIT Pet](vision/segmentation/README.md) |
+| Classification | Learned routing and early exits | [Fashion-MNIST](vision/README.md) |
+| Scaling | Model width and recurrent depth | [CIFAR-100](vision/README.md#cifar-100-scaling) |
+| Image questions | Dependence on visual evidence | [COCO and VQA](vision/README.md#image-questions) |
+| Tabular data | Regression with adaptive slots and classical controls | [Regression](tabular/README.md) |
+| Text | Character generation and prompt compression with autoregressive decoders | [Text models](latent/README.md) |
+| Arithmetic | Parallel decoding and carry propagation | [Addition](arithmetic/README.md) |
+| Graph execution | Explicit references with intermediate labels or a single answer bit | [v3](v3/README.md) · [v4](v4/README.md) |
+| Loops | Shared layers, scheduling and controlled Russian queries | [Examples](loops/README.md) |
 
 ## License
 
