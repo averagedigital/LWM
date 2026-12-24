@@ -37,3 +37,7 @@ weights are included.
 Graph inputs contain operation codes and explicit references. The recurrent
 models use intermediate execution labels. The benchmark measures execution
 on structured inputs and does not evaluate natural language generation.
+
+## License
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) is a source-available license. Section 2 excludes Anthropic and related parties and applies to redistribution and derivatives.
