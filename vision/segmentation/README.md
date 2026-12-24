@@ -112,3 +112,19 @@ mask order. Work is mean executed rounds per image. The ms1 and ms128 pairs
 give median and 95th percentile milliseconds per resident batch, with CUDA
 synchronization around each call, 10 warmups and 100 timed calls. Images
 are shuffled once with seed 113. Timings exclude loading and host transfers.
+
+## Matched training steps
+
+```sh
+python -m vision.segmentation.convergence runs/pets runs/pets/comparison
+```
+
+Use a fresh output directory. CNN, Transformer and one-, four-, eight-round
+and adaptive workspaces share the encoder design, data order and learning
+rate schedule for each seed. Fixed depths supervise every round. Adaptive
+training uses per-task stopping with zero compute penalty. After epoch 24
+training stops when every model's validation IoU has improved by at most
+0.005 over its prior peak in the last five epochs, or at epoch 40.
+Final test scores use equal updates within each seed. Parameter counts and
+compute differ. Adaptive records include mean exit rounds, mean shared
+depth and forced first-round scores on the same weights.
