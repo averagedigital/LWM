@@ -17,3 +17,11 @@ The [adaptive core](../docs/modules.md) uses eight slots with up to four
 rounds. Each neural model gets 100 full-batch optimizer steps. The core
 is trained from scratch here. This measures reuse of the architecture,
 not transfer of vision weights.
+
+## Frozen transfer
+
+Run `python -m transfer.vision_tabular runs/vision/learned` after training
+the [priced classifiers](../vision/README.md). Each pair shares initial input
+and regression adapters. The frozen 16-slot core uses either random weights
+or the corresponding visual checkpoint, including its stop policy. The
+report includes forced fourth-round errors as a depth control.

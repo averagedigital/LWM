@@ -16,11 +16,11 @@ def standardize(train, test):
 
 
 class Regressor(nn.Module):
-    def __init__(self, columns):
+    def __init__(self, columns, width=32, slots=8):
         super().__init__()
-        self.offset = nn.Parameter(torch.randn(columns, 32)*.2)
-        self.slope = nn.Parameter(torch.randn(columns, 32)*.2)
-        self.core = Adaptive(32, 1, slots=8)
+        self.offset = nn.Parameter(torch.randn(columns, width)*.2)
+        self.slope = nn.Parameter(torch.randn(columns, width)*.2)
+        self.core = Adaptive(width, 1, slots=slots)
 
     def features(self, x):
         return self.offset + self.slope*x[..., None]
@@ -29,7 +29,7 @@ class Regressor(nn.Module):
         return list(self.core.iterate(self.features(x), 4))
 
 
-def benchmark(seed):
+def benchmark(seed, models=None):
     from sklearn.datasets import load_diabetes
     from sklearn.ensemble import HistGradientBoostingRegressor
     from sklearn.linear_model import Ridge
@@ -41,7 +41,7 @@ def benchmark(seed):
     y, target = torch.tensor(y).float(), torch.tensor(target).float()
     avg, scale = y.mean(), y.std()
     y = (y-avg)/scale
-    for kind in ("ridge", "trees", "mlp", "free", "priced"):
+    for kind in (models if models is not None else ("ridge", "trees", "mlp", "free", "priced")):
         torch.manual_seed(seed)
         stats = {}
         if kind in ("trees", "ridge"):
@@ -49,8 +49,11 @@ def benchmark(seed):
             pred = torch.tensor(base.fit(train.numpy(), y.numpy()).predict(test.numpy()))
         else:
             n = train.size(1)
-            model = nn.Sequential(nn.Linear(n, 96), nn.GELU(), nn.Linear(96, 96),
-                                  nn.GELU(), nn.Linear(96, 1)) if kind == "mlp" else Regressor(n)
+            if models is not None:
+                model = models[kind]
+            else:
+                model = nn.Sequential(nn.Linear(n, 96), nn.GELU(), nn.Linear(96, 96),
+                                      nn.GELU(), nn.Linear(96, 1)) if kind == "mlp" else Regressor(n)
             model.cuda()
             opt = torch.optim.AdamW(model.parameters(), lr=.002)
             inputs, labels = train.cuda(), y.cuda()
@@ -69,6 +72,10 @@ def benchmark(seed):
                     z, counts = model.core.predict(model.features(test.cuda()), 4)
                     pred = z[:, 0].cpu()
                     stats = {k: float(v.float().mean()) for k, v in counts.items()}
+                    if models is not None:
+                        fixed = model(test.cuda())[-1].output[:, 0].cpu()*scale+avg-target
+                        stats["mae_four"] = float(fixed.abs().mean())
+                        stats["rmse_four"] = float(fixed.square().mean().sqrt())
         err = pred*scale+avg-target
         print(json.dumps(dict(seed=seed, kind=kind, mae=float(err.abs().mean()),
                               rmse=float(err.square().mean().sqrt()), **stats)))
