@@ -128,3 +128,67 @@ training stops when every model's validation IoU has improved by at most
 Final test scores use equal updates within each seed. Parameter counts and
 compute differ. Adaptive records include mean exit rounds, mean shared
 depth and forced first-round scores on the same weights.
+
+## Recurrent depth and state diagnostics
+
+Use two new output directories. Run training before the analysis command.
+
+```sh
+python -m vision.segmentation.rounds runs/pets runs/pets/rounds
+python -m vision.segmentation.round_analysis runs/pets runs/pets/rounds runs/pets/heads
+```
+
+The seven configurations share the same train/validation partition, batch
+order and 30, 26 and 29 epochs for seeds 17, 29 and 41. Only the terminal
+round receives the task loss. Equal updates allow different amounts of work.
+
+| Mode | Training depth |
+| --- | --- |
+| one, eight | Fixed at one or eight rounds |
+| mixed | Uniform draw from one to eight per batch |
+| conditioned | Mixed with a learned input shift from round, progress and budget |
+| staged | Conditioned with the first half of epochs at one round |
+| residual | Staged with a learned gate retaining the previous slot state |
+| fixed | Staged with four slots and no population changes |
+
+The analysis fits separate stopping, value and selection heads on frozen
+training contexts. It replays exits on full traces with all tasks held open.
+Selection can only access the prefix up to the chosen stop. The joint policy
+uses value for stopping. Fixed task exits are selected on validation.
+The heads are separate from the backbone's unused native stop modules.
+
+Each JSON line gives species accuracy, breed accuracy and global mask IoU.
+`budgets` runs the model at limits 1, 2, 4 and 8. `prefix` reads each step
+of a single eight-round run. These differ when the model knows the budget.
+`oracle_gap` uses per-image scores and ground truth for diagnosis only.
+`probe` covers 128 validation images. Changes are measured before repacking,
+births and merges refer to the transition into each round, and gradient
+norms use the final task loss. Effective rank uses singular-value entropy.
+Cosine similarity excludes padding and images with fewer than two live slots.
+
+## Population and solution memory
+
+Use three new output directories. The two population commands must use the
+same mode flag. The last command needs the trained backbones only.
+
+```sh
+python -m vision.segmentation.rounds runs/pets runs/pets/pop --population
+python -m vision.segmentation.round_analysis runs/pets runs/pets/pop runs/pets/heads --population
+python -m vision.segmentation.solution_memory runs/pets runs/pets/pop runs/pets/memory
+```
+
+All modes use the staged depth schedule. Compare four fixed slots, keep
+with split only, keep with merge only and unrestricted actions (`staged`).
+Disabled actions are masked before the softmax. Two additional unrestricted
+runs add 0.01 times the mean squared cosine between distinct live states
+(`decorrelate`) or between task voting distributions (`votes`) on the
+terminal round. Singleton workspaces incur no penalty.
+
+The solution memory trains a separate write gate per task on pairs of
+earlier and later training contexts. The lower task loss determines the
+preferred context and the absolute loss difference weights each pair.
+Inference starts with the first context. Each gate compares its saved
+context to the current one and may replace it. The working slots evolve
+independently for eight rounds. Only the saved contexts are decoded.
+Each JSON line reports accuracy, global mask IoU and mean selected rounds
+on validation and test.

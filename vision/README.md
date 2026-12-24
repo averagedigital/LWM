@@ -74,3 +74,34 @@ single instances and box centers in quadrants. Human yes/no questions use
 exact match against the VQA `multiple_choice_answer` field. Scores are specific to this
 split. Compare each family against question-only accuracy and the same
 model with cyclically permuted test images to check for language bias.
+
+## Paired grid and stream tasks
+
+Run on CUDA with fresh output directories. Data are generated locally.
+
+```sh
+python -m vision.sequential runs/vision/sequence
+python -m vision.sequential runs/vision/sequence-biased --open-init
+```
+
+A shared network trains on six binary tasks. Each pair has opposite labels.
+The JSON reports individual accuracy and the fraction of pairs with both
+answers correct at each round. Each task has 2,048 training pairs, 512
+held-out pairs and 512 harder pairs. All grids are 9×9.
+
+| Task | Decision | Harder split |
+| --- | --- | --- |
+| Maze | Which exit has the shorter path through open cells? | Shorter path at least nine steps |
+| Connectivity | Which marker is reachable from the start? | Reachable marker at least nine steps away |
+| Logic | Is the number of active marked cells odd? | Five marked cells instead of two |
+| Spatial | Which marker is closer in Euclidean distance? | Smaller distance gap |
+| Matching | Which candidate terminates a chain in a permutation matrix? | Five hops instead of two, encoded by the start marker row |
+| Stream | Do the first and last signal bits agree? | Random intervening bits instead of zeros |
+
+Grid tasks expose every row at each round. The stream exposes one column
+at a time, with the signal in its first row. The one-round control gets
+only the last column. Intermediate stream scores lack the final signal.
+Compare one and eight rounds with four fixed slots and eight rounds with
+dynamic slots. Only the final prediction receives supervision.
+`--open-init` adds one to the update logit bias at initialization. The gate
+remains trainable.
