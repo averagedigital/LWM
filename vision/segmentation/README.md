@@ -29,3 +29,29 @@ remaining images. No prediction feeds back into the workspace.
 The report includes mean exit steps, forced exit fractions at the cap,
 mean births and merges per image, and the number of images with different
 exit times across tasks. Forced exits do not indicate learned readiness.
+
+## Depth and population controls
+
+Use the same seed across controls and a separate path per run.
+
+```sh
+python -m vision.segmentation.train runs/pets runs/pets/free.pt --seed 17 --free
+python -m vision.segmentation.train runs/pets runs/pets/fixed.pt --seed 17 --free --fixed
+python -m vision.segmentation.depth runs/pets runs/pets/model.pt runs/pets/free.pt
+python -m vision.segmentation.depth runs/pets runs/pets/fixed.pt --fixed
+```
+
+`--free` removes the work charge. `--fixed` keeps four states throughout.
+Specify the same memory mode when probing a checkpoint, since weight files
+contain tensors only. Training uses equal epochs and batches. The depth
+probe holds all tasks open, pads both models to 16 slots and evaluates
+all GRU rows and population proposals in both models. Only the dynamic
+model accepts proposals. This matches dense matrix work during evaluation.
+Packing costs, elapsed time and training compute can differ.
+
+Each line reports species, breed and mask metrics at one forced depth.
+`fixed` and `broken` count improvements and regressions relative to round
+one. Mask changes use per-image IoU while the reported score uses global
+IoU. `width` counts live states on average. A second pass uses soft pending
+probabilities to estimate mean probability of reaching each round
+(`reach`) with the final weights in evaluation mode.

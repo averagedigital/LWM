@@ -73,3 +73,58 @@ def test_mask_metric_ignores_border():
     mask = torch.tensor([[[1, 0, -1]]])
     values = scores([logits, logits, torch.ones_like(mask)], (labels, labels, mask))
     assert values == [1., 1., .5]
+
+
+def test_fixed_control_has_no_population_changes_and_zero_price_removes_cost():
+    torch.manual_seed(29)
+    net = Pets(fixed=True)
+    x = torch.randn(4, 3, 64, 64)
+    targets = (torch.arange(4)%2, torch.arange(4), torch.zeros(4, 64, 64))
+    free = net.loss(x, targets, 3, 0.)
+    assert net.loss(x, targets, 3, .002) > free
+    with torch.no_grad():
+        for stop in net.stop:
+            stop.weight.zero_()
+            stop.bias.fill_(-10)
+        net.population.action.weight.zero_()
+        net.population.action.bias.copy_(torch.tensor([0., 8., 0.]))
+        _, stats = net.eval().predict(x, 3)
+        assert stats["steps"].eq(3).all()
+        assert not stats["births"].any() and not stats["merges"].any()
+
+
+def test_forced_trace_matches_live_heads_and_counts_equal_dense_work():
+    from vision.segmentation.depth import trace
+    torch.manual_seed(9)
+    net = Pets().eval()
+    x = torch.randn(4, 3, 64, 64)
+    with torch.no_grad():
+        for stop in net.stop:
+            stop.weight.zero_()
+            stop.bias.fill_(-10)
+        net.population.action.weight.zero_()
+        net.population.action.bias.copy_(torch.tensor([0., 8., 0.]))
+        for fixed in (False, True):
+            net.fixed = fixed
+            path = list(trace(net, x, 3))
+            assert len(path) == 3
+            assert [r["width"].item() for r in path] == ([4,4,4] if fixed else [4,8,16])
+            assert all(r["dense"] == 16 for r in path)
+            for i, row in enumerate(path, 1):
+                expected, _ = net.predict(x, i)
+                for a, b in zip(row["out"], expected):
+                    torch.testing.assert_close(a, b, atol=1e-5, rtol=1e-4)
+
+
+def test_flips_and_border_mask_counts():
+    from vision.segmentation.depth import compare
+    y = torch.tensor([0, 0, 0])
+    mask = torch.tensor([[[1, 0, -1]]]*3)
+    a = torch.tensor([[2., 0.], [0., 2.], [2., 0.]])
+    b = torch.tensor([[0., 2.], [2., 0.], [0., 2.]])
+    first = [a, b, torch.ones_like(mask)]
+    now = [b, a, mask]
+    result = compare(first, now, [y, y, mask])
+    assert result["fixed"] == [1, 2, 3]
+    assert result["broken"] == [2, 1, 0]
+    assert result["scores"][2] == 1.

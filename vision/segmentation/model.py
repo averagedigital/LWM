@@ -8,8 +8,9 @@ from core.dynamic import Population
 
 
 class Pets(nn.Module):
-    def __init__(self):
+    def __init__(self, *, fixed=False):
         super().__init__()
+        self.fixed = fixed
         self.encoder = nn.Sequential(
             nn.Conv2d(3, 32, 3, 2, 1), nn.BatchNorm2d(32), nn.GELU(),
             nn.Conv2d(32, 48, 3, 2, 1), nn.BatchNorm2d(48), nn.GELU(),
@@ -28,9 +29,9 @@ class Pets(nn.Module):
         h = self.core.seed.expand(len(x), -1, -1)
         return pixels, h, torch.ones_like(h[..., 0], dtype=torch.bool)
 
-    def advance(self, pixels, h, valid, pending):
+    def advance(self, pixels, h, valid, pending, *, dense=False):
         evidence = pixels + (pending.float() @ self.tasks)[:, None]
-        h, _, _ = self.core.advance(evidence, h, not self.training, valid)
+        h, _, _ = self.core.advance(evidence, h, not (self.training or dense), valid)
         votes = self.vote(h).masked_fill(~valid[..., None], -torch.inf).softmax(1)
         return h, votes.transpose(1, 2) @ h
 
@@ -63,7 +64,8 @@ class Pets(nn.Module):
             loss = loss + (survival*(halt*torch.stack(errors, 1) + price*cost)).mean()
             if t+1 < rounds:
                 survival = survival*(1-halt)
-                h, valid, _, _ = self.population(h, valid)
+                if not self.fixed:
+                    h, valid, _, _ = self.population(h, valid)
         return loss
 
     @torch.inference_mode()
@@ -95,7 +97,10 @@ class Pets(nn.Module):
             if not live.any():
                 break
             ids, pixels = ids[live], pixels[live]
-            h, valid, add, sub = self.population(h[live], valid[live])
+            h, valid = h[live], valid[live]
+            if self.fixed:
+                continue
+            h, valid, add, sub = self.population(h, valid)
             births[ids] += add
             merges[ids] += sub
         return outputs, dict(steps=steps, forced=forced, births=births, merges=merges)

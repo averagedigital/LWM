@@ -52,16 +52,16 @@ def scores(out, targets):
     return acc + [float((pred & truth).sum() / (pred | truth).sum())]
 
 
-def run(root, output, seed):
+def run(root, output, seed, *, free=False, fixed=False):
     torch.manual_seed(seed)
     train, test = splits(root)
     x, *y = load(root, train)
-    model = Pets().cuda()
+    model = Pets(fixed=fixed).cuda()
     opt = torch.optim.AdamW(model.parameters(), lr=.002)
     for epoch in range(6):
         for ids in torch.randperm(len(x), device=x.device).split(128):
             opt.zero_grad()
-            loss = model.loss(x[ids], [t[ids] for t in y], 8, .002)
+            loss = model.loss(x[ids], [t[ids] for t in y], 8, 0. if free else .002)
             loss.backward()
             opt.step()
         if not torch.isfinite(loss):
@@ -77,7 +77,7 @@ def run(root, output, seed):
         counts = {k: torch.cat([s[k] for s in stats]) for k in stats[0]}
         means = {k: v.float().mean(0).tolist() for k, v in counts.items()}
         mixed = (counts["steps"] != counts["steps"][:, :1]).any(1)
-        print(json.dumps(dict(seed=seed, budget=budget, scores=values, mixed=int(mixed.sum()), **means)))
+        print(json.dumps(dict(seed=seed, free=free, fixed=fixed, budget=budget, scores=values, mixed=int(mixed.sum()), **means)))
 
 
 if __name__ == "__main__":
@@ -85,6 +85,8 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--free", action="store_true")
+    parser.add_argument("--fixed", action="store_true")
     args = parser.parse_args()
     torch.cuda.set_per_process_memory_fraction(.30)
-    run(args.root, args.output, args.seed)
+    run(args.root, args.output, args.seed, free=args.free, fixed=args.fixed)
