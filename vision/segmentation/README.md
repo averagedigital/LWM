@@ -55,3 +55,30 @@ one. Mask changes use per-image IoU while the reported score uses global
 IoU. `width` counts live states on average. A second pass uses soft pending
 probabilities to estimate mean probability of reaching each round
 (`reach`) with the final weights in evaluation mode.
+
+## Uniform training and independent decision heads
+
+Run these commands in order with a new output directory.
+
+```sh
+python -m vision.segmentation.refinement runs/pets runs/pets/uniform
+python -m vision.segmentation.depth runs/pets runs/pets/uniform/uniform*.pt
+python -m vision.segmentation.decisions runs/pets runs/pets/uniform
+```
+
+Uniform training keeps all three tasks pending and averages their losses
+across eight rounds. Only final task labels are needed. The original stop
+heads remain untrained. Ignore the soft reach field of the depth probe for
+these checkpoints and use the decision heads for inference.
+
+Each seed fits two independent sets of heads on frozen training contexts.
+The value heads regress the current loss minus the next loss, scaled by the
+training root mean square per task. A nonpositive estimate ends that task.
+Images leave the batch once every task has finished. The selector minimizes
+expected task loss under a softmax over rounds. At inference it retains each
+task's highest-scoring context and always runs eight rounds. Both controls
+keep the same task inputs to the core and decode the selected contexts once.
+
+The report gives mean selected indices per task and mean executed rounds
+per image. The first-round control uses the same frozen weights. The
+`heads*.pt` files contain the value and selector state dictionaries.
