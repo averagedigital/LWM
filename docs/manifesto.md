@@ -1,4 +1,4 @@
-# LWM research manifesto
+# TESSERA research manifesto
 
 **Can a neural network learn to organize its own computation?**
 
@@ -7,9 +7,8 @@ document may require a single decision. We want the model to learn how much
 work an input deserves, which pieces of evidence belong together, and when
 a tentative answer needs another check.
 
-Latent Workspace Model (LWM) explores a simple separation. The model develops
-a solution in a shared space of continuous states. A readout turns that
-solution into a prediction, a number, an action or a sequence of words.
+TESSERA develops a solution in a shared space of continuous states.
+A readout turns that solution into a prediction, a number, an action or a sequence of words.
 
 ## The architectural commitment
 

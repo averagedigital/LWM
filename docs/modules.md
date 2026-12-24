@@ -1,4 +1,4 @@
-# LWM module map
+# TESSERA module map
 
 ## Reference architecture
 
@@ -6,7 +6,7 @@ The quality reference is the multi-output adaptive workspace implemented by
 [Pets](../vision/segmentation/model.py). Use the `adaptive` configuration of
 [convergence](../vision/segmentation/convergence.py) for the
 [matched training protocol](../vision/segmentation/README.md#matched-training-steps).
-The [pinned implementation](https://github.com/averagedigital/LWM/tree/c45ebf4cd37ba9749bdad8a17e2b4b9891b63283)
+The [pinned implementation](https://github.com/averagedigital/TESSERA/tree/c45ebf4cd37ba9749bdad8a17e2b4b9891b63283)
 defines the baseline. Its encoder and output shapes are specific to Oxford-IIIT Pet.
 
 ```text

@@ -1,4 +1,4 @@
-# LWM v3 graph benchmark
+# TESSERA v3 graph benchmark
 
 Run from the repository root with the dependencies in the top-level README
 and a CUDA device. Each output directory must be new.
