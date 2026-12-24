@@ -9,6 +9,7 @@ operations on shuffled nodes and can stop updating resolved nodes.
 | Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |
 | Graphs | Pointer chasing, reachability, Boolean circuits, aliases and small programs | [Benchmark and validation](v3/README.md) |
 | Answer-only graphs | Learn from one queried bit with optional reference encoding | [Training and validation](v4/README.md) |
+| Loops | Shared layers, scheduling and controlled Russian queries | [Comparison and CPU example](loops/README.md) |
 
 ## Quick start
 
