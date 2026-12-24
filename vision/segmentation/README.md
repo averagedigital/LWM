@@ -82,3 +82,33 @@ keep the same task inputs to the core and decode the selected contexts once.
 The report gives mean selected indices per task and mean executed rounds
 per image. The first-round control uses the same frozen weights. The
 `heads*.pt` files contain the value and selector state dictionaries.
+
+## Joint stopping, selection and depth distillation
+
+Use a fresh directory for the paired checkpoints. Both commands require CUDA.
+
+```sh
+python -m vision.segmentation.distill runs/pets runs/pets/paired
+python -m vision.segmentation.budget runs/pets runs/pets/paired
+```
+
+The training command reserves about 20% of trainval within each breed
+using seed 113. Each of three uniform models trains on the remaining images,
+as do its value and selection heads. Two copies then receive two epochs of
+one-round fine-tuning with identical batches and learning rate 0.0002.
+The student adds mean squared error to the frozen teacher's lowest-loss
+context per image and task, only when it improves on the first round.
+The control uses task labels alone.
+
+The benchmark picks a fixed round per task on the reserved validation set
+using accuracy for species and breed and global foreground IoU for masks.
+Ties favor earlier rounds. It evaluates these exits, first and last rounds,
+both one-round copies, the individual heads and their combination on test.
+Combined inference retains the highest-ranked context up to and including
+each task's stopping round. The core continues until all tasks have stopped.
+
+Each JSON line includes scores and mean chosen rounds in species, breed,
+mask order. Work is mean executed rounds per image. The ms1 and ms128 pairs
+give median and 95th percentile milliseconds per resident batch, with CUDA
+synchronization around each call, 10 warmups and 100 timed calls. Images
+are shuffled once with seed 113. Timings exclude loading and host transfers.
