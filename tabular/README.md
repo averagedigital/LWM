@@ -20,7 +20,7 @@ not transfer of vision weights.
 
 ## Frozen transfer
 
-Run `python -m transfer.vision_tabular runs/vision/learned` after training
+Run `python -m transfer.vision_tabular runs/vision/adaptive` after training
 the [priced classifiers](../vision/README.md). Each pair shares initial input
 and regression adapters. The frozen 16-slot core uses either random weights
 or the corresponding visual checkpoint, including its stop policy. The

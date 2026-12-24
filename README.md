@@ -11,6 +11,7 @@ an answer. The experiments below test individual parts of this architecture.
 | Experiment | Task | Guide |
 | --- | --- | --- |
 | Vision | Classification, learned routing and early exits | [Fashion-MNIST](vision/README.md) |
+| Segmentation | Dynamic states and independent species, breed and mask outputs | [Oxford-IIIT Pet](vision/segmentation/README.md) |
 | Tabular | Regression with adaptive slots and classical controls | [Regression](tabular/README.md) |
 | Text | Character generation and prompt memory compression | [Text experiments](latent/README.md) |
 | Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |

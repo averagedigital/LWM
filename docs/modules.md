@@ -2,7 +2,7 @@
 
 The shared core takes encoded evidence shaped `[batch, items, features]`.
 The task adapter decides what an item means. A visual item can be a patch
-and a tabular item can be a feature. Each benchmark trains its own weights.
+and a tabular item can be a feature. The transfer benchmark reuses frozen visual weights.
 
 | Component | Source | Interface |
 | --- | --- | --- |
@@ -11,6 +11,9 @@ and a tabular item can be a feature. Each benchmark trains its own weights.
 | Visual classification | [vision](../vision/README.md) | Image data, encoder, paired training and evaluation. |
 | Adaptive classification | [vision/policy.py](../vision/policy.py) | Compare learned stopping, fixed passes, uniform voting and reassigned exit times. |
 | Tabular regression | [tabular](../tabular/README.md) | Feature encoder, regression task and baselines. |
+| Variable state count | [core/dynamic.py](../core/dynamic.py) | Split and merge states between recurrent updates. |
+| Joint visual tasks | [vision/segmentation](../vision/segmentation/README.md) | Species, breed and foreground with separate exits. |
+| Frozen transfer | [transfer/vision_tabular.py](../transfer/vision_tabular.py) | Compare visual and random cores with fresh tabular adapters. |
 | Text experiments | [latent](../latent/README.md) | Character generation and optional frozen decoder experiments. |
 | Earlier task-specific models | [arithmetic](../arithmetic/README.md), [v3](../v3/README.md), [v4](../v4/README.md), [loops](../loops/README.md) | Standalone benchmarks with their original import paths. |
 
