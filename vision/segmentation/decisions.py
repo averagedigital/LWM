@@ -60,32 +60,46 @@ def learn(model, x, targets, rounds=8, epochs=20):
 def decide(model, x, rounds, head, mode):
     if model.training or mode not in ("value", "selector"):
         raise ValueError("eval model and known policy required")
+    out, chosen, _ = route(model, x, rounds, **{mode: head})
+    return out, chosen
+
+
+@torch.inference_mode()
+def route(model, x, rounds, *, value=None, selector=None):
+    if model.training or (value is None and selector is None):
+        raise ValueError("eval model and at least one decision head required")
     pixels, h, valid = model.start(x, rounds)
     ids = torch.arange(len(x), device=x.device)
     selected = pixels.new_zeros(len(x), 3, pixels.size(-1))
     best = pixels.new_full((len(x), 3), -torch.inf)
     steps = ids.new_zeros(len(x), 3)
+    stopped = torch.zeros_like(steps)
     for t in range(1, rounds+1):
         # Match the all-pending trajectory used to train the frozen core.
         h, ctx = model.advance(pixels[ids], h, valid, x.new_ones(len(ids), 3))
-        scores = head(ctx)
-        if mode == "value":
-            take = (steps[ids] == 0) & ((scores <= 0) | (t == rounds))
+        pending = stopped[ids] == 0
+        finish = pending if t == rounds else torch.zeros_like(pending)
+        if value is not None and t < rounds:
+            finish = pending & (value(ctx) <= 0)
+        stopped[ids] = torch.where(finish, t, stopped[ids])
+        if selector is None:
+            take = finish
         else:
-            take = scores > best[ids]
+            scores = selector(ctx)
+            take = pending & (scores > best[ids])
             best[ids] = torch.maximum(best[ids], scores)
         selected[ids] = torch.where(take[..., None], ctx, selected[ids])
         steps[ids] = torch.where(take, t, steps[ids])
         if t == rounds:
             break
-        if mode == "value":
-            live = (steps[ids] == 0).any(1)
+        if value is not None:
+            live = (stopped[ids] == 0).any(1)
             ids, h, valid = ids[live], h[live], valid[live]
             if not len(ids):
                 break
         if not model.fixed:
             h, valid, _, _ = model.population(h, valid)
-    return [model.decode(i, selected[:, i], pixels) for i in range(3)], steps
+    return [model.decode(i, selected[:, i], pixels) for i in range(3)], steps, stopped
 
 
 def run(root, folder):
