@@ -22,8 +22,10 @@ evidence = encode(input)
 state    = initialize(evidence)
 
 while budget remains:
-    action = control(state, evidence, budget)
+    action = control(state, evidence, quality_target, budget)
     if action.halt: break
+    if action.request:
+        evidence = extend(evidence, encode(retrieve(action.request)))
     state  = update(state, evidence, action)
     budget = budget - cost(action)
 
@@ -31,9 +33,55 @@ answer = readout(state)
 ```
 
 **Reading a solution must not change it.** A preview may inspect any round.
-With the same inputs, randomness and update budget, disabling previews must
+With the same evidence, randomness and update budget, disabling previews must
 leave the final state unchanged. Generated words never feed back into the
 workspace. The cost of previews still counts when measuring latency.
+
+## One core, interchangeable inputs and outputs
+
+We aim to train a workspace that can keep its weights when the input or
+output changes. An image encoder could supply evidence for a spoken answer.
+An audio encoder could supply evidence for a text response. A spoken
+question about a photograph could activate both encoders and a single
+text readout.
+
+```text
+image encoder  ─┐                        ┌─ text readout
+audio encoder  ─┼─ shared workspace ─────┼─ speech readout
+text encoder   ─┘                        └─ segmentation mask
+```
+
+Each adapter must learn how to communicate with the core. To test transfer,
+freeze a core trained on images and train an audio encoder and classifier
+around it. Compare against a frozen random core and a model trained end to
+end on the same audio data. Then hold out an input–output pairing during
+training and test whether the learned adapters work together.
+
+Modularity and sparsity are separate claims. A sparse implementation should
+skip unused modules and inactive states. Measure the work actually avoided
+and the cost of routing.
+
+## A first answer and a reason to continue
+
+The user may need a quick estimate, a verified answer or a precise boundary.
+The controller should weigh the expected benefit of another step against
+the requested quality, remaining time and cost. It can stop, spend more
+computation on uncertain states, or seek missing evidence.
+
+- **Refine with the same evidence.** For image segmentation, show a coarse
+  mask first. A thumbnail may already be good enough. A cutout for print
+  may justify more work around hair and thin edges. Recompute the mask
+  from the updated workspace. The preview itself stays outside the loop.
+- **Revise with new evidence.** For a question about a recent change, give
+  a provisional answer only if useful. If a lookup is needed and available,
+  report when it starts. Encode the retrieved material as new evidence,
+  then show what changed and cite the source. If verification fails, make
+  the remaining uncertainty explicit.
+
+Measure time to the first useful result and time to the requested quality.
+For masks, track both area overlap and boundary accuracy. For factual
+answers, track whether the evidence supports each revision. Report how
+often the budget runs out before the target is met.
 
 ## Seven principles to test
 
