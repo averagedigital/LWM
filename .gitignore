@@ -1,0 +1,14 @@
+__pycache__/
+.pytest_cache/
+runs/
+.DS_Store
+.venv/
+.env
+.env.*
+*.pem
+*.key
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.log
