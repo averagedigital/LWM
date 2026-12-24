@@ -5,7 +5,7 @@ from torch.nn import functional as F
 TASKS = ("pointer", "reach", "boolean", "binding", "program")
 
 
-def batch(size, depth, seed, task=None, skips=False):
+def batch(size, depth, seed, task=None, skips=False, *, answer_only=False):
     if depth < 1:
         raise ValueError("depth must be positive")
     g = torch.Generator().manual_seed(seed)
@@ -61,6 +61,8 @@ def batch(size, depth, seed, task=None, skips=False):
                           F.one_hot(op, 7).float()), -1)
     order = torch.rand(size, n, generator=g).argsort(1)
     query = n-2 + torch.randint(2, (size,), generator=g)
+    if answer_only:
+        return features[rows[:, None], order], (order == query[:, None]).long().argmax(1), values[rows, query]
     level = order // 2
     trace = torch.where(level <= torch.arange(depth+1)[:, None, None], values.gather(1, order), 2)
     return features[rows[:, None], order], trace, (order == query[:, None]).long().argmax(1)

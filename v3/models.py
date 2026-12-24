@@ -18,6 +18,12 @@ class Workspace(nn.Module):
         self.read = nn.Linear(416, 3)
 
     def forward(self, x, depth):
+        history = []
+        for logits, steps in self.iterate(x, depth):
+            history.append(logits)
+        return torch.stack(history), steps
+
+    def iterate(self, x, depth):
         b, n, _ = x.shape
         ids = F.normalize(self.address(x[..., :96].reshape(b, n, 3, 32)), dim=-1)
         key, left, right = ids.unbind(2)
@@ -26,8 +32,8 @@ class Workspace(nn.Module):
         state = self.op(x[..., 96:])
         initial = state
         out = self.read(state)
-        history = [out]
         steps = torch.zeros_like(out[..., 0])
+        yield out, steps
         for _ in range(depth):
             active = out.argmax(-1) == 2 if self.adaptive else torch.ones_like(steps, dtype=torch.bool)
             if not self.training and self.adaptive and not active.any():
@@ -43,8 +49,7 @@ class Workspace(nn.Module):
                 updated = self.update(self.message(msg).flatten(0, 1), base.flatten(0, 1)).view_as(state)
                 state = torch.where(active[..., None], updated, state) if self.adaptive else updated
             out = self.read(state)
-            history.append(out)
-        return torch.stack(history), steps
+            yield out, steps
 
 
 class Baseline(nn.Module):
