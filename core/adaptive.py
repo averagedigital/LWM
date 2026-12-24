@@ -22,8 +22,8 @@ def choose(logits):
     return hard + (prob - prob.detach())
 
 
-class Adaptive(nn.Module):
-    def __init__(self, width, outputs, slots=16):
+class Transition(nn.Module):
+    def __init__(self, width, slots):
         super().__init__()
         self.seed = nn.Parameter(torch.randn(slots, width)*.2)
         self.read = nn.MultiheadAttention(width, 4, batch_first=True)
@@ -31,16 +31,16 @@ class Adaptive(nn.Module):
         self.activate = nn.Linear(width*2, 2)
         self.update = nn.GRUCell(width, width)
         self.norm = nn.LayerNorm(width)
-        self.critic = nn.Linear(width, 1)
-        self.head = nn.Linear(width, outputs)
-        self.stop = nn.Sequential(nn.Linear(width*2, width//2), nn.GELU(), nn.Linear(width//2, 2))
 
-    def step(self, x, h, compact):
+    def advance(self, x, h, compact, valid=None):
         info = self.read(h, x, x, need_weights=False)[0]
         q, k = self.router(h+info).chunk(2, -1)
         score = (q @ k.transpose(1, 2)) / q.size(-1)**.5
         links = choose(torch.stack((-score, score), -1))
         active = choose(self.activate(torch.cat((h, info), -1)))
+        if valid is not None:
+            links = links * valid[:, None] * valid[:, :, None]
+            active = active * valid
         # Every slot remains readable even when its own update is skipped.
         weights = links * score.sigmoid()
         shared = (weights @ h) / (1 + weights.sum(-1, keepdim=True))
@@ -53,6 +53,18 @@ class Adaptive(nn.Module):
         else:
             update = self.update(inp.flatten(0, 1), h.flatten(0, 1)).reshape_as(h)
             nxt = h + active.unsqueeze(-1)*(self.norm(update)-h)
+        return nxt, active, links
+
+
+class Adaptive(Transition):
+    def __init__(self, width, outputs, slots=16):
+        super().__init__(width, slots)
+        self.critic = nn.Linear(width, 1)
+        self.head = nn.Linear(width, outputs)
+        self.stop = nn.Sequential(nn.Linear(width*2, width//2), nn.GELU(), nn.Linear(width//2, 2))
+
+    def step(self, x, h, compact):
+        nxt, active, links = self.advance(x, h, compact)
         trust = self.critic(nxt).softmax(1)
         center = (trust*nxt).sum(1)
         spread = (trust*(nxt-center[:, None]).square()).sum(1)
