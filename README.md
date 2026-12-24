@@ -8,6 +8,7 @@ operations on shuffled nodes and can stop updating resolved nodes.
 | --- | --- | --- |
 | Arithmetic | Addition, parallel decoding and carry propagation | [Training and evaluation](arithmetic/README.md) |
 | Graphs | Pointer chasing, reachability, Boolean circuits, aliases and small programs | [Benchmark and validation](v3/README.md) |
+| Answer-only graphs | Learn from one queried bit with optional reference encoding | [Training and validation](v4/README.md) |
 
 ## Quick start
 
@@ -34,6 +35,10 @@ weights are included.
 
 ## Scope
 
-Graph inputs contain operation codes and explicit references. The recurrent
-models use intermediate execution labels. The benchmark measures execution
+Graph inputs contain operation codes and explicit references. The v3 recurrent
+models use intermediate execution labels. The v4 objective uses only the queried answer. The benchmark measures execution
 on structured inputs and does not evaluate natural language generation.
+
+## License
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) is a source-available license. Section 2 excludes Anthropic and related parties and applies to redistribution and derivatives.
