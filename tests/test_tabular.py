@@ -33,3 +33,17 @@ def test_frozen_transfer_keeps_fresh_adapters_and_blocks_core_gradients():
     objective(a(torch.randn(12, 5)), torch.randn(12), 0).backward()
     assert a.slope.grad.abs().sum() > 0 and a.core.head.weight.grad.abs().sum() > 0
     assert all(p.grad is None for k, p in a.core.named_parameters() if not k.startswith("head."))
+
+
+def test_classification_transfer_pairs_start_with_identical_adapters():
+    from transfer.vision_tabular import frozen
+    from vision.model import Classifier
+    state = Classifier("policy").state_dict()
+    a, b = [frozen(5, 17, checkpoint, classes=3) for checkpoint in (None, state)]
+    torch.testing.assert_close(a.core.head.weight, b.core.head.weight)
+    torch.testing.assert_close(a.offset, b.offset)
+    z = b(torch.randn(9, 5))[-1].output
+    assert z.shape == (9, 3)
+    torch.nn.functional.cross_entropy(z, torch.arange(9)%3).backward()
+    assert b.offset.grad.abs().sum() > 0 and b.core.head.weight.grad.abs().sum() > 0
+    assert b.core.seed.grad is None

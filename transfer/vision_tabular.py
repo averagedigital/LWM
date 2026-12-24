@@ -8,9 +8,11 @@ from tabular.regression import Regressor, benchmark
 from vision.model import Classifier
 
 
-def frozen(columns, seed, checkpoint):
+def frozen(columns, seed, checkpoint, *, classes=None):
     torch.manual_seed(seed)
     model = Regressor(columns, width=64, slots=16)
+    if classes is not None:
+        model.core.head = torch.nn.Linear(64, classes)
     if checkpoint is not None:
         source = Classifier("policy")
         source.load_state_dict(checkpoint)

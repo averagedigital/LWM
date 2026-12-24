@@ -25,3 +25,13 @@ the [priced classifiers](../vision/README.md). Each pair shares initial input
 and regression adapters. The frozen 16-slot core uses either random weights
 or the corresponding visual checkpoint, including its stop policy. The
 report includes forced fourth-round errors as a depth control.
+
+## Classification transfer
+
+Run `python -m transfer.classification runs/vision/adaptive` with the same
+dependencies and priced checkpoints. Iris, Wine and Breast Cancer Wisconsin
+use stratified 80/20 splits with seeds 17, 29 and 41. Fit feature scaling
+on training rows. Both frozen cores receive matching fresh adapters and
+100 full-batch AdamW steps. Training and evaluation read round four without
+early exits. Each line gives the test count, correct count and mean cross
+entropy. Splits within a dataset may overlap across seeds.
