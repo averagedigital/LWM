@@ -13,7 +13,18 @@ The segmentation reference is the multi-output adaptive workspace implemented by
 [convergence](../vision/segmentation/convergence.py) for the
 [matched training protocol](../vision/segmentation/README.md#matched-training-steps).
 The [pinned implementation](https://github.com/averagedigital/TESSERA/tree/c45ebf4cd37ba9749bdad8a17e2b4b9891b63283)
-defines the baseline. Its encoder and output shapes are specific to Oxford-IIIT Pet.
+defines the segmentation baseline. Its encoder and output shapes are specific to Oxford-IIIT Pet.
+
+![One round of the adaptive segmentation core](tessera.svg)
+
+1. **Read.** Each slot attends to encoded inputs conditioned on the tasks still open.
+2. **Route.** A learned router selects directed links between slots. A separate gate
+   selects which slots to update.
+3. **Update.** A shared GRU combines the input read and incoming messages with
+   the previous state. Inactive slots stay available to other slots.
+4. **Read out.** Each task weights the slots and decides whether to decode.
+   If any task remains open, the workspace can split or merge slots before
+   the next round. Predictions never feed back into the core.
 
 ```text
 64×64 RGB → CNN → 256 evidence vectors of width 64

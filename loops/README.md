@@ -613,3 +613,45 @@ The digit test uses the same discrete signed-addition protocol as operator
 induction. The frozen processor receives classifier predictions and returns
 numeric answers. Check clean inputs and shuffled programs before attributing
 errors to a modality.
+
+## Operator hypotheses
+
+Use the CUDA checkpoints from [variable-width discovery](#variable-width-operator-discovery).
+Each command below takes an existing checkpoint directory and a new output directory.
+
+```sh
+python -m loops.hypotheses runs/discovery runs/hypotheses
+```
+
+[Pruner](hypotheses.py) learns to remove links from frozen programs using
+synthetic edge labels during training. At inference, the last quarter of
+the demonstrations scores three fits by mean squared error. The alternatives
+are learned pruning, the original sparse fit and a dense regression on the
+same features. The chosen rule is applied to all examples. The fixed 0.05
+threshold is a separate control. Oracle accuracy selects by true query
+accuracy per task and serves only as an upper bound for selection.
+
+## Scalar operator generation
+
+```sh
+python -m loops.primitive_bench runs/discovery runs/primitives
+```
+
+This [benchmark](primitive_bench.py) isolates one scalar transformation.
+Training uses smooth residuals, waves and piecewise linear functions. Tests
+add chirps, localized peaks and rational cubic functions. All models receive
+the same examples and updates. Sizes, computation and stored state differ.
+
+[Primitive](primitives.py) fits coefficients on twelve sinusoidal features.
+Frequencies and phases can be shared, generated from examples or adjusted
+relative to a shared initialization. The hypernetwork predicts coefficients
+directly. The Transformer and Perceiver controls use attention to answer
+queries from encoded demonstrations or latent states.
+
+The adaptive policy tests the frozen two-feature Discovery basis on the last
+quarter of the examples. If any absolute error exceeds 0.1, it builds a
+twelve-feature program for that task. The threshold is fixed. The compact
+and expanded programs are fitted separately. Misses and false alarms are
+fractions of all tasks, using any error above 0.1 on 32 queries as failure.
+The refit control exchanges features between tasks and refits coefficients
+on the original examples. No graph labels enter this benchmark.

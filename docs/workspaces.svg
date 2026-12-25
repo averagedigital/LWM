@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="418" viewBox="0 0 1120 418" role="img" aria-labelledby="title description">
+  <title id="title">TESSERA research models</title>
+  <desc id="description">Three separate paths. Demonstrations induce programs for new arguments. Video and a spoken question share a workspace for three outputs. Image segmentation uses adaptive slots and independent exits.</desc>
+  <rect width="1120" height="418" rx="16" fill="#101a29"/>
+  <g fill="#eff4fb" font-family="Helvetica,Arial,sans-serif">
+  <text x="42" y="69" font-size="48" font-weight="700">TESSERA</text>
+  <text x="1076" y="65" text-anchor="end" font-size="23">Three experimental architectures</text>
+  <path d="M42 99H1078M42 199H1078M42 299H1078" stroke="#334359"/>
+  <g fill="none" stroke="#96a9be" stroke-width="2">
+    <path d="M318 149h54l-8-8m8 8-8 8M718 149h54l-8-8m8 8-8 8"/>
+    <path d="M318 249h54l-8-8m8 8-8 8M718 249h54l-8-8m8 8-8 8"/>
+    <path d="M318 349h54l-8-8m8 8-8 8M718 349h54l-8-8m8 8-8 8"/>
+  </g>
+  <g font-size="23" font-weight="600">
+    <text x="42" y="143">Demonstrations</text>
+    <text x="410" y="143" fill="#75e4c1">Operator workspace</text>
+    <text x="810" y="143">Reusable program</text>
+    <text x="42" y="243">Video + question</text>
+    <text x="410" y="243" fill="#95baff">Spoken motion</text>
+    <text x="810" y="243">Word, image, audio</text>
+    <text x="42" y="343">Image</text>
+    <text x="410" y="343" fill="#f4c27d">Adaptive workspace</text>
+    <text x="810" y="343">Independent exits</text>
+  </g>
+  <g font-size="19" fill="#adbdcf">
+    <text x="42" y="171">Input and output pairs</text>
+    <text x="410" y="171">Infer update rules</text>
+    <text x="810" y="171">Apply to new arguments</text>
+    <text x="42" y="271">Moving digits and speech</text>
+    <text x="410" y="271">Track objects and bind cues</text>
+    <text x="810" y="271">Three answer formats</text>
+    <text x="42" y="371">Oxford-IIIT Pet</text>
+    <text x="410" y="371">Route, update, split or merge</text>
+    <text x="810" y="371">One decision per task</text>
+  </g>
+  </g>
+</svg>

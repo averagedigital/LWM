@@ -1,40 +1,37 @@
-[![TESSERA — one round of the adaptive core](docs/tessera.svg)](docs/modules.md#reference-architecture)
+[![TESSERA — three experimental architectures](docs/workspaces.svg)](#inside-the-core)
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="docs/modules.md#reference-architecture">Architecture</a> ·
+  <a href="#inside-the-core">Architecture</a> ·
   <a href="#experiments">Experiments</a> ·
   <a href="docs/manifesto.md">Manifesto</a>
 </p>
 
-**TESSERA explores how a shared workspace can process several inputs and
-let each output decide when it is ready.**
-
-The [multimodal design](docs/manifesto.md#one-core-interchangeable-inputs-and-outputs)
-pairs interchangeable encoders and decoders with one recurrent core.
-The [image-question model](vision/reasoning.py) combines text and images
-in a fixed workspace. The [adaptive reference](vision/segmentation/model.py)
-uses one image and three independent outputs. The [spoken motion baseline](baseline/README.md#spoken-motion)
-answers digit questions with a word, an image and a synthesized waveform.
-The [operator workspace](baseline/README.md#operator-workspace) learns reusable
-numeric transformations from input/output pairs.
-See the [comparison table](baseline/evidence.md) for measured tradeoffs.
+**Can a model infer a computation from examples and reuse it on new inputs?**
+TESSERA studies this question with small recurrent models. Each row above
+has its own training protocol and checkpoints.
 
 ## Inside the core
 
-1. **Read.** Each slot attends to encoded inputs conditioned on the tasks still open.
-2. **Route.** A learned router selects directed links between slots. A separate gate
-   selects which slots to update.
-3. **Update.** A shared GRU combines the input read and incoming messages with
-   the previous state. Inactive slots stay available to other slots.
-4. **Read out.** Each task weights the slots and decides whether to decode.
-   If any task remains open, the workspace can split or merge slots before
-   the next round. Predictions never feed back into the core.
+The [operator workspace](baseline/README.md#operator-workspace) separates
+learning a transformation from applying it. Given demonstrations of an
+unknown function, it fits a program before seeing the next argument.
+The same program can process many queries without rereading the examples.
 
-The diagram shows inference in the reference configuration. It starts with
-four slots, allows up to sixteen and forces unfinished tasks to exit on round eight.
+- [Graph discovery](loops/README.md#variable-width-operator-discovery)
+  infers which coordinates affect each other and revisits updated values.
+- [Program selection](loops/README.md#operator-hypotheses) tests competing
+  graphs on reserved examples before choosing how to fit the final program.
+- [The scalar benchmark](loops/README.md#scalar-operator-generation) compares
+  a shared basis with features generated for each task. It
+  isolates one transformation from the graph that might use it.
 
-[Core API](docs/modules.md#interfaces) · [Value and Selector heads](docs/modules.md#decision-heads-and-controls) · [Training protocol](vision/segmentation/README.md#matched-training-steps)
+The [spoken motion model](baseline/README.md#spoken-motion) answers questions
+about moving digits with three readouts. The [segmentation model](docs/modules.md#reference-architecture)
+tests how slots change between rounds and when each output can exit.
+See the [comparison table](baseline/evidence.md) for task-specific controls.
+
+[Core API](docs/modules.md#interfaces) · [Decision heads](docs/modules.md#decision-heads-and-controls) · [Training protocol](vision/segmentation/README.md#matched-training-steps)
 
 ## Quick start
 
@@ -66,6 +63,8 @@ image-question experiments use a fixed population of 16 slots.
 
 | Task | What the benchmark tests | Guide |
 | --- | --- | --- |
+| Operator induction | Fit, store and reuse a program | [Numeric baseline](baseline/README.md#operator-workspace) |
+| Spoken motion | Answer spoken questions about moving digits | [Motion baseline](baseline/README.md#spoken-motion) |
 | Segmentation | Dynamic slots and independent task exits | [Oxford-IIIT Pet](vision/segmentation/README.md) |
 | Classification | Learned routing and early exits | [Fashion-MNIST](vision/README.md) |
 | Scaling | Model width and recurrent depth | [CIFAR-100](vision/README.md#cifar-100-scaling) |
