@@ -408,3 +408,34 @@ Each JSON records the selected threshold, reference rule and retained
 indices. The split manifest includes a development mask excluding answer
 strings shared with either the restricted fit set or holdout. The mask
 does not affect fitting or threshold selection.
+
+## Recurrent graph diagnostics
+
+Use fresh output directories. Training requires CUDA. The graph generator
+supplies parent references. Each model sees the same shuffled nodes and
+binary prediction targets. The adaptive loss uses known node depths during
+training. Evaluation needs only operations, edges and query indices.
+
+```sh
+python -m loops.reasoning runs/p0
+python -m loops.reasoning runs/confirm --confirm
+python -m loops.processors runs/processors
+python -m loops.processors runs/masked --supervision adaptive
+python -m loops.graph_memory runs/memory
+python -m loops.graph_exit runs/p0 runs/exits
+python -m loops.graph_observe data runs/inputs.pt
+python -m loops.graph_observe runs/p0 runs/inputs.pt runs/observe
+```
+
+The two-argument observation command packs MNIST files under
+`data/mnist` and the spoken-digit archive `data/digits.zip` using the
+transfer readers. The three-argument command fits classifiers for operation
+IDs, evaluates frozen checkpoints and measures one-observation policies.
+The sensitivity policy requires a backward pass. The exit benchmark
+times batches with completed examples physically removed.
+
+JSON files contain per-seed metrics. Compare `query` at index depth minus
+one for matched inference depth. Each entry of `repairs` and `breaks`
+counts answer changes between adjacent rounds. The gradient diagnostic
+uses a fresh full backward pass on the final query. Processor comparisons
+match examples and optimizer updates. Parameter counts and runtime vary.
