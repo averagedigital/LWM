@@ -15,6 +15,8 @@ from loops.contextual import contextualize, extract
 from loops.musique import metric
 
 MODES = ("base", "mlp", "transformer", "fixed", "dynamic", "stop", "active")
+DEPTH_CONTROLS = {"mlp2": ("mlp", 2), "mlp4": ("mlp", 4),
+                  "dynamic1": ("dynamic", 1), "dynamic2": ("dynamic", 2)}
 SEEDS = (17, 29, 41)
 BINS = 128
 D = 64
@@ -57,6 +59,7 @@ def loss(logits, data):
 class Model(nn.Module):
     def __init__(self, mode, normalize=False):
         super().__init__()
+        mode, self.limit = DEPTH_CONTROLS.get(mode, (mode, 1 if mode in ("base", "mlp", "transformer") else 4))
         self.mode = mode
         self.normalize = normalize
         self.project = nn.Linear(384, D)
@@ -92,7 +95,7 @@ class Model(nn.Module):
             score = (x @ h.transpose(1, 2))/D**.5
             out = score.masked_fill(~valid[:, None], -torch.inf).softmax(-1) @ h
             depth = depth+survival
-            if t == 3 or rounds == t+1:
+            if t+1 == self.limit or rounds == t+1:
                 return result+survival[..., None]*out, depth[:, 0]
             if rounds is None and self.mode in ("stop", "active"):
                 spread = (votes*(h-center[:, None]).square()).sum(1)
@@ -108,8 +111,8 @@ class Model(nn.Module):
                 h, valid, _, _ = self.population(h, valid)
 
     def forward(self, data, rounds=None):
-        if rounds is not None and (rounds not in range(5) or self.training
-                                   or (rounds and self.mode in ("base", "mlp", "transformer"))):
+        if rounds is not None and (rounds not in range(self.limit+1) or self.training
+                                   or (rounds and self.limit == 1 and self.mode != "dynamic")):
             raise ValueError("forced depth requires evaluation and a supported round count")
         tokens = self.project(data["states"])
         depth = tokens.new_zeros(data["shape"][0])
@@ -117,7 +120,10 @@ class Model(nn.Module):
             x = self.norm(self.project(data["blocks"]))
             if self.mode in ("mlp", "transformer"):
                 context = self.block(x)
-                depth = depth+1
+                steps = rounds or self.limit
+                for _ in range(1, steps):
+                    context = context+self.block(F.layer_norm(x+context, (D,)))
+                depth = depth+steps
             else:
                 context, depth = self.workspace(x.float(), rounds)
             residual = self.mix(context)
@@ -160,14 +166,14 @@ def read_batch(path, skip, rows, encoder):
     return prepare(states, meta), meta
 
 
-def train(data, cache, out, encoder, normalize):
+def train(data, cache, out, encoder, normalize, modes=MODES):
     out.mkdir(parents=True)
-    (out/"config.json").write_text(json.dumps(dict(normalize=normalize)))
+    (out/"config.json").write_text(json.dumps(dict(normalize=normalize, modes=list(modes))))
     train_files, held, skip, rows = split(data, cache)
     print("batches", len(train_files), len(held), "overlap excluded", len(skip), flush=True)
     models, optimizers, best = {}, {}, {}
     for seed in SEEDS:
-        for mode in MODES:
+        for mode in modes:
             torch.manual_seed(seed)
             m = Model(mode, normalize).cuda()
             key = f"{seed}-{mode}"
@@ -233,13 +239,15 @@ def evaluate(cache, weights, output, encoder, depths=False):
     total = json.loads((cache/"dev.json").read_text())["total"]
     config = json.loads((weights/"config.json").read_text())
     models, results = {}, {}
-    for mode in MODES[1:] if depths else MODES:
+    for mode in config.pop("modes", MODES):
+        if depths and mode == "base":
+            continue
         for seed in SEEDS:
             key = f"{seed}-{mode}"
             model = Model(mode, **config)
             model.load_state_dict(torch.load(weights/f"{key}.pt", map_location="cpu", weights_only=True))
             model.cuda().eval()
-            counts = range(5) if mode in ("fixed", "dynamic", "stop", "active") else [0]
+            counts = [0] if mode in ("mlp", "transformer") else range(model.limit+1)
             for rounds in counts if depths else [None]:
                 name = f"{key}-{rounds}" if depths else key
                 models[name] = model, rounds
@@ -267,11 +275,12 @@ if __name__ == "__main__":
     parser.add_argument("--evaluate", type=Path, help="evaluate existing checkpoints into a new directory")
     parser.add_argument("--depths", action="store_true", help="force read depths on existing weights")
     parser.add_argument("--normalize", action="store_true", help="train with unit-scale context residuals")
+    parser.add_argument("--controls", action="store_true", help="train matched MLP and Population depth controls")
     args = parser.parse_args()
     if args.depths and not args.evaluate:
         parser.error("--depths requires --evaluate")
-    if args.normalize and args.evaluate:
-        parser.error("evaluation takes its normalization setting from the checkpoint directory")
+    if (args.normalize or args.controls) and args.evaluate:
+        parser.error("evaluation takes its settings from the checkpoint directory")
     torch.set_num_threads(2)
     torch.set_float32_matmul_precision("high")
     from transformers import AutoModel
@@ -279,5 +288,6 @@ if __name__ == "__main__":
                                         add_pooling_layer=False).eval().requires_grad_(False)
     encoder.bfloat16().cuda()
     if args.evaluate is None:
-        train(args.data, args.cache, args.output, encoder, args.normalize)
+        modes = ("mlp", *DEPTH_CONTROLS) if args.controls else MODES
+        train(args.data, args.cache, args.output, encoder, args.normalize, modes)
     evaluate(args.cache, args.output, args.evaluate or args.output/"dev", encoder, args.depths)

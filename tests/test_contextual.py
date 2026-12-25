@@ -170,3 +170,27 @@ def test_normalized_context_resists_positive_rescaling(kind):
         m.mix.bias.mul_(1000)
         scaled = m(x)[0]
     torch.testing.assert_close(reference, scaled, atol=0.001, rtol=0.001)
+
+
+@pytest.mark.parametrize("kind,reference,n", [
+    ("mlp2", "mlp", 2), ("mlp4", "mlp", 4),
+    ("dynamic1", "dynamic", 1), ("dynamic2", "dynamic", 2),
+])
+def test_depth_controls_share_weights_and_match_first_read(kind, reference, n):
+    from loops.context_reader import prepare, Model, loss
+    torch.manual_seed(17)
+    x = prepare(torch.randn(512, 384), [dict(lengths=[256], spans=[(1, 2)])]*2)
+    model = Model(kind, normalize=True).eval()
+    other = Model(reference, normalize=True).eval()
+    other.load_state_dict(model.state_dict(), strict=True)
+    first = other(x, 1 if reference == "dynamic" else None)[0]
+    torch.testing.assert_close(model(x, 1)[0], first)
+    out, depth = model(x)
+    assert depth.tolist() == [n, n]
+    torch.testing.assert_close(model(x, n)[0], out)
+    if n > 1:
+        assert not torch.allclose(out, first)
+    model.train()
+    value = loss(model(x)[0], x)
+    value.backward()
+    assert model.mix.weight.grad.norm() > 0

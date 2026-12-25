@@ -333,3 +333,19 @@ prediction, exact match, token F1 and selected rounds. Depth zero disables
 the residual on existing weights. Depths 1–4 override the stop decision.
 The substitution control rotates dev questions before tokenization and
 keeps documents and labels fixed. Equal updates do not imply equal FLOPs.
+
+For matched recurrent depth controls, keep the same cache and optimizer.
+
+```sh
+python -m loops.context_reader runs/musique runs/cache runs/minilm runs/controls --normalize --controls
+python -m loops.context_reader runs/musique runs/cache runs/minilm runs/controls --evaluate runs/controls/depths --depths
+python -m loops.context_reader runs/musique runs/swapped runs/minilm runs/controls --evaluate runs/controls/shuffle
+```
+
+This trains separate MLPs at depths 1, 2 and 4 and workspace readers at
+depths 1 and 2. Compare with the four-round dynamic reader in `runs/norm`.
+Each MLP starts with `h = MLP(x)` and reuses its weights for
+`h = h + MLP(LayerNorm(x + h))` within each block. There is no exchange
+between blocks. Population acts between workspace rounds, so the one-round
+reader never splits or merges. Only the final answer is supervised.
+Forced intermediate exits test the same weights at different depths.
