@@ -119,3 +119,23 @@ same output voice, averaged over four voices. `joint` measures speaker and
 spoken digit recognition together. Controls reverse time, repeat the middle
 frame or repeat the left question while retaining both original targets for
 the repeated-input controls.
+
+### Tracking across crossings
+
+With a trained [motion reference](#spoken-motion-questions), run
+`python -m transfer.tracking DATA REFERENCE OUTPUT` on CPU with a new output
+directory. The reference directory must contain the three contrastive
+checkpoints. The standalone command trains only the tracker and the scoring
+classifiers. See the [baseline](../baseline/README.md) for training from scratch.
+
+A CNN predicts two direction-indexed tracks from all nine frames at once.
+Training uses synthetic coordinates and squared position error. Inference
+aligns 28 × 28 crops at the predicted positions and takes a temporal median.
+The frozen question encoder, workspace and readouts receive no target positions.
+
+Each split covers 180 clips and two spoken queries per clip. Compare both
+models on the same lanes, crossings and three-frame disappearances.
+The shifted test moves the crossing from frame five to frame four or six.
+Localization uses a four-pixel Euclidean tolerance on the crop origin.
+The round comparison reads the first update with the same vote and text
+head used at the second update. It counts corrected and regressed answers.
