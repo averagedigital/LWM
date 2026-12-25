@@ -655,3 +655,71 @@ and expanded programs are fitted separately. Misses and false alarms are
 fractions of all tasks, using any error above 0.1 on 32 queries as failure.
 The refit control exchanges features between tasks and refits coefficients
 on the original examples. No graph labels enter this benchmark.
+
+## Composing scalar operations
+
+Run the [program benchmark](library_bench.py) on CUDA in a new directory.
+
+```sh
+python -m loops.library_bench runs/library
+python -m loops.library_bench runs/library --memory-only
+```
+
+The second command reevaluates saved expansion models. [Library](library.py)
+builds a four-coordinate residual program from demonstration pairs. Training
+chains cycle through smooth, sinusoidal and piecewise linear updates.
+Evaluation reverses the family order and also tests forks. Coordinates are
+randomly permuted and the graph is hidden. Each query is correct if every
+absolute coordinate error is at most 0.1.
+
+The compact fit learns two features. The shared fit learns twelve sinusoidal
+features. Expansion uses a verification fit on three quarters of the examples
+and predicts a gated thirteenth feature from error and update statistics.
+The gate is soft in training and hard in evaluation. Storage remains dense.
+Memory stores coefficients fitted from separate single-operation examples.
+Retrieval assumes at most one parent per output. The integrated path checks a
+recalled program against demonstrations before deciding whether to fit anew.
+
+The direct MLP and attention controls learn to predict residuals on the same
+data. They have no regression solver. Forward cost estimates count matrix
+products and approximate LU solves for 24 pairs and 32 queries. They omit
+elementwise work, backward passes and offline bank construction.
+
+## Classification across domains
+
+Use Python 3.12 with the root dependencies and install the data readers.
+Place the following files under a local input directory such as `runs/domains`.
+Keep the source splits except where indicated.
+
+| Source | Local files | Evaluation |
+| --- | --- | --- |
+| [AG News](https://huggingface.co/datasets/fancyzhx/ag_news) | Rename the two data shards to `text-train.parquet`, `text-test.parquet` | Topic from the first 48 hashed words |
+| [CIFAR-10](https://huggingface.co/datasets/uoft-cs/cifar10) | Rename the plain_text shards to `image-train.parquet`, `image-test.parquet` | Class from 16 RGB patches |
+| [Covertype](https://huggingface.co/datasets/mstz/covertype) | `covtype.data` | Seven classes, random 20% holdout with seed 717. Read 54 features and the last field as label, skipping the header |
+| [ESC-50](https://huggingface.co/datasets/ashraq/esc50) | Rename the ordered shards to `esc0.parquet`, `esc1.parquet` | All five folds, excluding training clips whose source recording occurs in the held-out fold |
+| [GRID](https://huggingface.co/datasets/ceaglex/VisualTTS_GRID) | `train.txt`, `test.txt`, rename videos.tar.gz to `grid.tar.gz` | Pool the lists, remove SP pauses and hold out speakers with IDs divisible by five |
+
+```sh
+python -m pip install numpy pyarrow pillow av
+python -m loops.domains runs/domains numbers text image audio grid
+python -m loops.tournament runs/domains runs/scores text numbers image audio
+python -m loops.tournament runs/domains runs/speech joint speech video aligned
+```
+
+[Preparation](domains.py) decodes the GRID archive without extracting files.
+Use a host with sufficient RAM for stacked video frames. Video uses 32
+centered grayscale frames per utterance. Audio uses log spectral magnitudes.
+[Training](tournament.py) fits separate classifiers and normalizes continuous
+channels using training samples only. The joint model receives four tokens
+per channel. The aligned variant instead averages both projected channels
+at each of eight temporal positions. Each single-channel model receives eight. Report both the
+fraction of completely correct sentences and mean accuracy across six words.
+Swapping one channel, reversing frames or masking normalized inputs tests
+whether predictions depend on each stream.
+
+The five readers share input and output adapters within a task. Transition
+runs two rounds with four fixed slots. The operator variant learns a shared
+sinusoidal update with gated routing. These classifiers do not receive
+demonstrations or use the numeric program bank. Cost estimates count core
+matrix operations only, with one multiply and add counted as two FLOPs.
+Parameter counts, wall time and non-matrix operations vary.
