@@ -439,3 +439,38 @@ one for matched inference depth. Each entry of `repairs` and `breaks`
 counts answer changes between adjacent rounds. The gradient diagnostic
 uses a fresh full backward pass on the final query. Processor comparisons
 match examples and optimizer updates. Parameter counts and runtime vary.
+
+## Delayed arguments and operator composition
+
+Use the packed digit inputs from the graph diagnostics and a new directory
+for each CUDA run.
+
+```sh
+python -m loops.operator_bench runs/inputs.pt runs/operators
+python -m loops.operator_bench runs/inputs.pt runs/consistent --regularize
+```
+
+Six signed coordinate transformations act on four real values. The training
+generator excludes adjacent operations 0 then 1. Tests force this pair,
+except for the in-distribution control `seen8`. The held pair can represent
+the same function as a different program.
+
+`Workspace.prepare(ids)` runs before arguments arrive. `answer(slot, x)`
+receives only the saved tensor and new arguments. The repeat control keeps
+the IDs, the Transformer caches encoder states and the remaining models
+store 16 floats. The conditional MLP uses zero padding up to 64 positions.
+Positions beyond eight are unused during training.
+
+The operator learns a bilinear composition and a linear map from its slot
+to a four-by-four transformation. The matrix control learns the primitives
+with a fixed product rule. Both use a balanced reduction tree.
+`--regularize` trains only the operator and adds squared error between
+composed and sequential application of the two halves.
+
+Accuracy requires maximum absolute coordinate error at most 0.1.
+`all32` requires all arguments to pass. Donor scores include only targets
+separated by more than 0.2 and are null for empty comparisons.
+`primitive_replay` bypasses composition with the same weights.
+Timing includes preparation in both batched and sequential totals.
+Bytes measure only the retained tensor. Digit classifiers supply individual
+argument coordinates for the frozen input-transfer test.
