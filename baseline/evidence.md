@@ -69,6 +69,53 @@ updates.
 | + Shared computation | On eight-level graphs, query accuracy was 95.00% for the shared MLP, 84.22% for untied blocks, 82.18% for the single-slot Transition, 55.43% for a wide local update and 51.83% for the global MLP. Matrix MACs differed by less than 0.4%. | Use both tied and untied depth controls. These models differ in latency and parameter count. |
 | + Longer chains | On fresh 16-level graphs the same Transition weights scored 58.20% at round 15, 82.87% at 16 and 84.47% at 20. Training used eight levels. | Evidence for length transfer under explicit routing. It does not establish iterative correction on video. |
 
+### Component controls
+
+[Single-slot ablations](../loops/README.md#transition-components) hold
+the external graph routing and state width fixed. Scores are percentages
+at round eight. Exact requires every node in the graph to be correct.
+
+| Change from Transition | Query | Exact |
+| --- | ---: | ---: |
+| None | 82.18 | 59.48 |
+| Replace GRU with MLP | 66.33 | 44.08 |
+| Always update | 87.17 | 71.22 |
+| Disable self-link | 85.07 | 65.47 |
+| Remove LayerNorm | 94.10 | 89.42 |
+| Combine all four | 98.28 | 96.72 |
+
+The combined model improved query accuracy on all three seeds over both
+Transition and the direct shared MLP. Changing only the GRU was unstable
+(51.80% to 95.15%). These controls leave the message projection and
+attention intact. They cannot establish which combination is necessary
+or how a learned router would perform between multiple slots.
+
+## Access to multimodal evidence
+
+[Motion binding](../loops/README.md#binding-motion-speech-and-order) scores
+a clip only when all four colors are correct. Means cover 240 held-out
+clips per seed. The two columns use separately trained models evaluated
+at round four. State width is 32. Core costs differ.
+
+| Update | Fixed first read | Repeated addressing | Difference in points |
+| --- | ---: | ---: | ---: |
+| Transition | 39.31% | 57.64% | +18.33 |
+| Shared MLP | 50.00% | 49.03% | −0.97 |
+| GRU | 71.94% | 59.31% | −12.64 |
+
+- **+** Transition benefited from readdressing on all three seeds. Its
+  dynamic score rose from 26.53% at round one to 57.64% at four, then fell
+  to 53.61% at eight. The MLP effect varied by seed.
+- **−** A separately trained one-round GRU scored 72.78%. With the four-round
+  GRU weights, fixing both addresses at inference recovered 70.42%. Dynamic
+  reads repaired 11 and broke 126 individual answers from round one to four.
+- **−** Decayed history scored 57.78%, adaptive step size 59.44% and both
+  57.92%. None improved the GRU by two points.
+- **±** With color hidden, individual accuracy was 24.86% after eight
+  rounds. Revealing color at round two yielded 68.65% immediately. This
+  diagnostic supplies the observation externally and tests no learned
+  acquisition policy.
+
 ## Updating the reference
 
 For this tracking comparison, require at least two percentage points of
@@ -79,3 +126,26 @@ crossings as a separate stress test. For a different task, specify the
 primary metric and guards before fitting. Record the control, measured
 effect, limitations and reproduction command alongside each new decision.
 Keep checkpoints and per-example outputs local.
+
+## Packet routing and stopping
+
+[Packet protocols](../loops/README.md#online-packet-routing) use a shared
+reader design. At eight steps both fixed MLPs and full TESSERA reached
+100% joint accuracy on S1–S4 with the explicit end signal.
+
+| S4+ model | Cap 8 | Cap 16 | Cap 24 |
+| --- | ---: | ---: | ---: |
+| Fixed MLP, width 128 | 71.61% | 70.51% | 71.42% |
+| Fixed MLP, width 312 | 100% | 100% | 100% |
+| Full adaptive workspace | 85.03% | 80.21% | 78.97% |
+| Adaptive workspace with MLP and no LayerNorm | 40.95% | 21.88% | 18.16% |
+
+- **±** At cap 24 the full workspace tracked the entire path to the
+  reference exit on 99.93% of streams. Its joint scores varied from
+  38.67% to 99.61% across seeds. The wide control solved every stream.
+- **+** On fresh streams a separately trained stop classifier reading the
+  frozen previous state and version reached 100% joint accuracy versus
+  78.45% native. The matched updated-state classifier also reached 99.22%.
+  The timing difference alone does not explain the improvement.
+- **−** Shifting the source vocabulary without retraining reduced the full
+  model to 0.39%. Test remapping separately from changes in graph topology.
