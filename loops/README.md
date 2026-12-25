@@ -377,3 +377,34 @@ The holdout may share answer strings with training. The scorer updates
 its saved answer only on a distinct prediction above threshold.
 All four rounds run even after a rejected update. Output JSON contains
 zero-based retained indices at each round, keyed by question order.
+
+### Answer-disjoint verifier controls
+
+Use the same trajectories, normalized weights and replay cache. The
+first command encodes the original inputs again and checks row order
+against the trajectories. It stores 128 pooled BF16 blocks per question.
+
+```sh
+python -m loops.verifier runs/musique runs/replay runs/minilm runs/norm runs/evidence --evidence-for runs/traces
+python -m loops.verifier_controls runs/musique runs/traces runs/evidence runs/controls-verifier
+```
+
+The internal holdout stays fixed. Connect training and holdout examples
+by matching questions or shared answer strings, including aliases, after
+trimming and lowercasing. Exclude components touching the holdout from
+verifier fitting and keep components together for cross-validation.
+The frozen readers retain their original training data.
+
+- `matched` samples the same number of training rows without excluding
+  shared answers and uses question-grouped folds.
+- `v2` uses the full verifier on the restricted split.
+- `v3` removes the two contextual span endpoints. Slot summaries, score
+  statistics, span length and round remain.
+- `v4` adds candidate-conditioned attention over frozen input blocks to
+  the full verifier. The `swapped` evaluation rotates only this additional
+  memory by half the development set, keeping the candidate stream fixed.
+
+Each JSON records the selected threshold, reference rule and retained
+indices. The split manifest includes a development mask excluding answer
+strings shared with either the restricted fit set or holdout. The mask
+does not affect fitting or threshold selection.

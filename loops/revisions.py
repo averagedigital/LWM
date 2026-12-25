@@ -32,7 +32,9 @@ class Verifier(nn.Module):
         return torch.cat((x[..., :4], self.embed(x[..., 4:]).tanh()), -1)
 
     def forward(self, candidate, incumbent):
-        a, b = self.encode(candidate), self.encode(incumbent)
+        return self.compare(self.encode(candidate), self.encode(incumbent))
+
+    def compare(self, a, b):
         return (self.score(torch.cat((a, b), -1))-self.score(torch.cat((b, a), -1))).squeeze(-1)
 
 
@@ -50,19 +52,22 @@ def select(compare, x, texts, threshold):
     return torch.stack(history, 1)
 
 
-def pair_loss(model, x, y):
+def pair_loss(model, x, y, memory=None):
     i, j = torch.triu_indices(4, 4, offset=1, device=x.device)
+    if memory is not None:
+        z = model.read(x, memory)
+        return F.mse_loss(model.compare(z[:, j], z[:, i]), y[:, j]-y[:, i])
     return F.mse_loss(model(x[:, j], x[:, i]), y[:, j]-y[:, i])
 
 
-def fit(x, y, seed, epochs, validation=None):
+def fit(x, y, seed, epochs, validation=None, *, factory=Verifier, memory=None):
     torch.manual_seed(seed)
-    model = Verifier(x).to(x.device)
+    model = factory(x).to(x.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=.002)
     curve = []
     for _ in range(epochs):
         for batch in torch.randperm(len(x), device=x.device).split(256):
-            value = pair_loss(model, x[batch], y[batch])
+            value = pair_loss(model, x[batch], y[batch], None if memory is None else memory[batch])
             optimizer.zero_grad(set_to_none=True)
             value.backward()
             optimizer.step()
