@@ -81,7 +81,7 @@ class Model(nn.Module):
         else:
             raise ValueError(mode)
 
-    def workspace(self, x, rounds):
+    def workspace(self, x, rounds, trace=None):
         h = self.core.seed.expand(len(x), -1, -1)
         valid = torch.ones_like(h[..., 0], dtype=torch.bool)
         survival = x.new_ones(len(x), 1)
@@ -94,6 +94,8 @@ class Model(nn.Module):
             center = (votes*h).sum(1)
             score = (x @ h.transpose(1, 2))/D**.5
             out = score.masked_fill(~valid[:, None], -torch.inf).softmax(-1) @ h
+            if trace is not None:
+                trace.append((out.float(), center))
             depth = depth+survival
             if t+1 == self.limit or rounds == t+1:
                 return result+survival[..., None]*out, depth[:, 0]
@@ -126,11 +128,24 @@ class Model(nn.Module):
                 depth = depth+steps
             else:
                 context, depth = self.workspace(x.float(), rounds)
-            residual = self.mix(context)
-            if self.normalize:
-                residual = F.layer_norm(residual.float(), (D,)).to(tokens.dtype)
-            tokens = tokens+residual.flatten(0, 1)[data["bins"]]
+            tokens = self.condition(tokens, context, data["bins"])
         return self.head(F.gelu(tokens)), depth
+
+    def condition(self, tokens, context, bins):
+        residual = self.mix(context)
+        if self.normalize:
+            residual = F.layer_norm(residual.float(), (D,)).to(tokens.dtype)
+        return tokens+residual.flatten(0, 1)[bins]
+
+    @torch.no_grad()
+    def trace(self, data):
+        if self.training or self.limit != 4:
+            raise ValueError("expected a four-round workspace in evaluation mode")
+        tokens = self.project(data["states"])
+        outputs = []
+        self.workspace(self.norm(self.project(data["blocks"])).float(), self.limit, outputs)
+        return [(self.head(F.gelu(self.condition(tokens, context, data["bins"]))), center)
+                for context, center in outputs]
 
 
 def excluded(rows, cut):

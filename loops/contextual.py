@@ -107,7 +107,7 @@ def swap_questions(rows):
     return swapped
 
 
-def cache(data, folder, output, shuffle=False):
+def cache(data, folder, output, shuffle=False, replay=False):
     from transformers import AutoTokenizer
     output.mkdir(parents=True)
     tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
@@ -140,7 +140,7 @@ def cache(data, folder, output, shuffle=False):
                 matched += bool(spans)
                 total += 1
                 entry = dict(lengths=lengths, spans=spans, name=row["id"])
-                if split == "dev":
+                if split == "dev" or replay:
                     entry.update(offsets=torch.tensor([pair for part in offsets for pair in part], dtype=torch.int32),
                                  texts=[docs[p] for p in indices], gold=answers(row))
                 metadata.append(entry)
@@ -158,5 +158,6 @@ if __name__ == "__main__":
     for name in ("data", "folder", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--shuffle", action="store_true", help="replace dev questions only")
+    parser.add_argument("--replay", action="store_true", help="retain training text for scoring decoded candidates")
     args = parser.parse_args()
-    cache(args.data, args.folder, args.output, args.shuffle)
+    cache(args.data, args.folder, args.output, args.shuffle, args.replay)
