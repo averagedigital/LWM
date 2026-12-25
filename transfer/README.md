@@ -35,3 +35,37 @@ Compare paired accuracy (`correct / n`) and cross-entropy, or MAE and RMSE
 in original units for Diabetes. Check `idle`, the fraction of test examples
 without any slot update. A collapsed control can inflate a transfer gain.
 These are separate single-input tasks. No joint multimodal training occurs.
+
+## Held-out digit readouts
+
+Run on CPU with the main requirements. Put the FSDD archive above at
+`DATA/digits.zip` and the original MNIST files under `DATA/mnist/`. Download
+[training images](https://storage.googleapis.com/cvdf-datasets/mnist/train-images-idx3-ubyte.gz),
+[training labels](https://storage.googleapis.com/cvdf-datasets/mnist/train-labels-idx1-ubyte.gz),
+[test images](https://storage.googleapis.com/cvdf-datasets/mnist/t10k-images-idx3-ubyte.gz)
+and [test labels](https://storage.googleapis.com/cvdf-datasets/mnist/t10k-labels-idx1-ubyte.gz).
+Keep the gzip files intact and use a new output directory.
+
+```sh
+python -m transfer.multimodal DATA OUTPUT
+```
+
+Each seed trains two models from identical initial weights on identical batches.
+A word ID, a handwritten digit, a spoken digit or two ordered MNIST frames
+with a first/last query feed a shared two-round dynamic workspace. The frame
+adapter combines the query and both frames before the workspace. All inputs
+predict one of ten English words. Only words and images train the pixel head.
+Only words and recordings train the log-magnitude head. The aligned variant
+also pulls states toward the matching word state using cosine distance.
+Digit identities are supervised throughout. Only input–readout combinations
+are held out.
+
+Each run saves weights, example frames and predictions, two synthesized
+8 kHz WAV files and scores. The waveform uses 16 iterations of phase recovery
+on a 4096-sample window. Separate CNNs trained on real training data score
+the pixels and reconstructed sound. Check their calibration on real MNIST
+test images and held-out speakers. Audio accuracy measures machine recognition,
+not human intelligibility. Pair scores require both queries on a clip to be
+correct across 180 clips covering all ordered pairs of distinct digits twice.
+The `via_word_pair` control routes each predicted word through the word encoder
+and acoustic head. The direct audio path never consumes text predictions.
