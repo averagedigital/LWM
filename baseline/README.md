@@ -1,6 +1,57 @@
-# Spoken motion baseline
+# TESSERA baselines
 
-The active reference is [Tracked](../transfer/tracking.py) with the contrastive
+## Operator workspace
+
+Train the numeric [workspace](../loops/workspace.py) and four planner controls
+on CUDA. Each command creates a new directory. The second isolates the effects
+of allowing two sources per update and exposing the model to such tasks.
+
+```sh
+python -m loops.workspace_bench runs/workspace
+python -m loops.workspace_bench runs/workspace_ablation --ablate
+```
+
+Use a trained checkpoint on CPU. Demonstrations are matching finite float32
+tensors of shape `[examples, 4]` with at least two rows. Inputs in training
+are uniform on [-1, 1]. The synthetic generator supplies targets only for
+evaluation and demonstrations.
+
+```python
+from baseline.operators import from_checkpoint, load
+from loops.workspace import episode
+
+x, y, q, target = episode(1, 16, 902, "chain", True)
+bank = from_checkpoint("runs/workspace/17-dynamic.pt")
+info = bank.remember("A", x[0, :8], y[0, :8])
+bank.save("runs/bank.pt")
+bank = load("runs/bank.pt")
+key = bank.identify(q[0, :2], target[0, :2])
+prediction = bank.recall(key, q[0, 2:])
+```
+
+Use unique names. An optional `request=lambda: (x[0, 8:], y[0, 8:])` in
+`remember` provides one additional batch if no round reaches the confidence
+threshold (default 0.9). The bank stores the processor once and 64 coefficients
+plus an execution depth per name. Identification always picks a known program
+by mean squared error. It cannot reject a novel task. Load only trusted files.
+For the Transformer planner use `from_checkpoint("runs/workspace/17-transformer.pt", kind="transformer")`.
+
+The model fits one or two sources per candidate using differentiable ridge
+regression on learned features. Each of four outputs mixes candidates over
+initial and updated values. Dynamic slots organize planning. Repeated application
+propagates dependencies for up to three rounds. Verification uses all three
+rounds on demonstrations before selecting a depth for new inputs. The learned
+basis, planner, routing and verifier train together. The candidate family,
+threshold policy and bank lookup are fixed.
+
+JSON results report accuracy within 0.1 in every coordinate, success on all
+32 queries per task, RMSE and depth. Comparisons change the planner only.
+Training examples and update counts are matched. Parameter counts and compute
+vary. This synthetic protocol uses separate weights from spoken motion.
+
+## Spoken motion
+
+The spoken motion reference is [Tracked](../transfer/tracking.py) with the contrastive
 [Motion](../transfer/motion.py) core, two workspace rounds and independent
 text, image and voice readouts. See the [evidence table](evidence.md). The [segmentation reference](../docs/modules.md#reference-architecture)
 has its own dataset, readouts and evaluation criteria.

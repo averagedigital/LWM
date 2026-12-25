@@ -2,7 +2,12 @@
 
 ## Reference architecture
 
-The [spoken motion baseline](../baseline/README.md) uses learned tracks and two rounds.
+The [operator workspace](../baseline/README.md#operator-workspace) fits numeric
+programs from demonstrations. Its [CPU memory API](../baseline/operators.py)
+stores programs for reuse on new arguments. The [training benchmark](../loops/workspace_bench.py)
+compares planners with a shared operator generator and executor.
+
+The [spoken motion baseline](../baseline/README.md#spoken-motion) uses learned tracks and two rounds.
 The segmentation reference is the multi-output adaptive workspace implemented by
 [Pets](../vision/segmentation/model.py). Use the `adaptive` configuration of
 [convergence](../vision/segmentation/convergence.py) for the
