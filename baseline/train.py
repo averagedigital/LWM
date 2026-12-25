@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 
-from transfer.motion import evaluate, train
+from transfer import motion, tracking
 
 
 if __name__ == "__main__":
@@ -13,5 +13,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    train(args.data, args.output)
-    evaluate(args.data, args.output)
+    motion.train(args.data, args.output)
+    tracking.train(args.data, args.output/"tracking")
+    tracking.evaluate(args.data, args.output, args.output/"tracking")

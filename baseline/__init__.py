@@ -2,13 +2,12 @@
 import torch
 
 from transfer.ablation import render
-from transfer.motion import Motion, WORDS, question, synthesize
+from transfer.motion import WORDS, question, synthesize
+from transfer.tracking import Tracked
 
 
 def load(folder, seed):
-    model = Motion()
-    model.load_state_dict(torch.load(folder/f"{seed}-contrastive.pt", map_location="cpu", weights_only=True))
-    return model.eval()
+    return Tracked.restore(folder, folder/"tracking", seed)
 
 
 @torch.inference_mode()

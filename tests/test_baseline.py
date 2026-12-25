@@ -3,6 +3,7 @@ import torch
 
 from baseline import answer, load
 from transfer.motion import Motion
+from transfer.tracking import Tracker
 
 
 def test_baseline_restores_all_readouts_and_keeps_voice_local(tmp_path):
@@ -11,6 +12,10 @@ def test_baseline_restores_all_readouts_and_keeps_voice_local(tmp_path):
     with torch.no_grad():
         m.style.weight[1, 64:] = .2
     torch.save(m.state_dict(), tmp_path/"17-contrastive.pt")
+    with pytest.raises(FileNotFoundError):
+        load(tmp_path, 17)
+    (tmp_path/"tracking").mkdir()
+    torch.save(Tracker().state_dict(), tmp_path/"tracking/tracker-17.pt")
     model = load(tmp_path, 17)
     frames, prompt = torch.rand(9, 56, 60), torch.rand(768)
     text, image, sound = answer(model, frames, prompt, 0)
