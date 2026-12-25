@@ -723,3 +723,58 @@ sinusoidal update with gated routing. These classifiers do not receive
 demonstrations or use the numeric program bank. Cost estimates count core
 matrix operations only, with one multiply and add counted as two FLOPs.
 Parameter counts, wall time and non-matrix operations vary.
+
+### Operators on continuous evidence
+
+Use CUDA and a fresh output directory for each run. For the binary GQA
+protocol, put the first four training shards and first validation shard of
+[vikhyatk/gqa](https://huggingface.co/datasets/vikhyatk/gqa) in
+`runs/gqa` under their original names. Supply a locally cached DINOv3
+ConvNeXt Tiny checkpoint. Preparation requires Transformers with DINOv3
+support, PyArrow, NumPy and Pillow. GRID uses the tensors and single-stream
+MLP checkpoints from the classification commands above.
+
+```sh
+python -c 'from pathlib import Path; from loops.real_operators import prepare; prepare(Path("runs/gqa"), "facebook/dinov3-convnext-tiny-pretrain-lvd1689m")'
+python -m loops.real_bench runs/gqa runs/gqa-programs
+python -m loops.reliability runs/domains runs/speech runs/grid-programs
+python -c 'from pathlib import Path; from loops.real_operators import compare_graph; compare_graph(Path("runs/graph-routers"))'
+```
+
+[Binary episodes](real_bench.py) group yes/no questions by initial word
+(is, are, do, does). A supervised adapter maps pooled image features and
+hashed question tokens to three coordinates. Each solver sees the same
+frozen coordinates. Eight labeled demonstrations identify a program or
+fit a new one. Observation adds sixteen more labeled examples. The policy
+predicts accuracy from a four-example holdout within the initial eight,
+with penalties of 0, 0.005 and 0.02 respectively. Evaluation computes all
+actions for comparison, so action counts do not measure runtime savings.
+Memory grows by one fitted program and its sign reversal per group.
+Retention uses prefixes of this bank with frozen weights.
+
+Scores average balanced episodes sampled with replacement across episodes.
+The separate conjunction task uses the first two eligible questions per
+image, known group indices and a second fitted operation on their scores.
+These are derived tasks, not official GQA metrics. The scalar output has
+no feedback into itself. Multi-step graph execution is tested separately.
+
+[GRID calibration](reliability.py) trains a gate on training-set logits
+using centered masks of 0, 8 or 24 audio frames and 0 or 12 video frames.
+Evaluation uses unseen speakers and includes 16-frame masks. The separate
+transfer test partitions each four-class word into two pairs and passes
+video probabilities to a frozen speech program. Both classifiers already
+share a supervised label order. This does not test unaligned latent spaces.
+
+[Router controls](real_operators.py) keep the sinusoidal basis, ridge
+solver, pruning, executor and memory protocol fixed. The Transformer
+attends over candidate sources for each destination. It has a different
+parameter count and compute cost. Dense binary induction skips iterative
+feature reweighting.
+
+To compare equally sized calibration sets drawn from seen or reserved
+training recordings, retrain the two MLP readers on the remaining 80%.
+The recording split may share training speakers. Test speakers stay separate.
+
+```sh
+python -c 'from pathlib import Path; from loops.reliability import compare_calibration; compare_calibration(Path("runs/domains"),Path("runs/calibration"))'
+```
