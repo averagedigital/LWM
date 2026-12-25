@@ -214,3 +214,122 @@ states and the current version. Compare the previous state (zero initially)
 with the updated state. Offset 4024 replays the original test. Offset 6000
 uses fresh streams and tests the native model with a fixed version preference,
 disabled slot links, fixed population or shifted source names separately.
+
+## Branching route sets
+
+```sh
+python -m loops.branches runs/branches runs/binding
+```
+
+The second argument contains the one-round checkpoints from motion
+binding. S5 supplies a fresh shuffled dictionary of all 16 source names
+in each episode. The adapter joins these pairs explicitly. S6 starts
+four simultaneous routes. S7 allows forks and collisions. S8 adds three
+sources with calibration counts, one always perfect. S9 hides each row
+with probability 0.55 and charges for reads. The policy sees membership
+in the predicted active set. Compare selective, all and no requests.
+S10 uses frozen motion binding to select the starting group from video,
+a spoken direction and a text token. Its oracle supplies the true group.
+
+Train on S5–S9 at depths one through four with labels for every active set.
+Compare the same adaptive core with fixed or variable slot count and a
+wide recurrent MLP. Exact requires the entire final set, path requires
+every set. The known join and intermediate supervision limit what this
+test establishes about discovering relations from unstructured data.
+
+## Extractive multi-hop QA
+
+Use [MuSiQue-Ans](https://huggingface.co/datasets/dgslibisey/MuSiQue)
+with the unmodified training and development JSONL files. Use new output
+directories for each command.
+
+```sh
+hf download dgslibisey/MuSiQue musique_ans_v1.0_dev.jsonl musique_ans_v1.0_train.jsonl --repo-type dataset --revision c8f4f8c9465fb69d31a8eae894c3fd509c4ca321 --local-dir runs/musique
+python -m loops.musique runs/musique runs/qa1
+python -m loops.qa_controls runs/musique runs/qa1 runs/qa-controls
+python -m loops.musique runs/musique runs/qa-four --force-four
+```
+
+The reader consumes a question and all supplied titles and paragraphs.
+It receives no decompositions, supporting labels, answer candidates or
+hop counts. Training marginalizes over matching answer and alias spans
+of up to 16 word tokens in a single title and body pair. Unmatched training
+rows are skipped. Evaluation retains every development question and
+takes the best normalized exact match and token F1 over accepted answers.
+
+Each scratch reader trains for one epoch on CPU with the same batches,
+word hashing, pooled question and paragraph vectors, local token scores
+and span decoder. The Transformer attends over paragraph vectors, not
+individual words. Question order is lost during pooling. The adaptive
+model mixes states by soft stopping during training and selects the first
+hard stop at evaluation. Dense tracing still computes all four rounds.
+The fixed and one-round readers are independently trained. The controls
+modify frozen full-model weights or reads only at evaluation. The
+`--force-four` command retrains with the final state selected throughout.
+
+For a single request with a local checkpoint:
+
+```python
+from pathlib import Path
+from loops.musique import predict, restore
+
+reader = restore(Path("runs/qa1/17-full.pt"), "full")
+text = predict(reader, {"question": question, "paragraphs": paragraphs})
+```
+
+Each paragraph must supply `title` and `paragraph_text`. Maximum 20
+paragraphs. This reader always selects a span and has no abstention mode.
+
+Optional external reference using Transformers 4.57.3 in a separate
+environment with PyTorch. The [pretrained BERT-tiny](https://huggingface.co/mrm8488/bert-tiny-finetuned-squadv2)
+scores every paragraph in overlapping windows, using up to 16 WordPieces
+per answer. Its pretraining, parameter count and tokenizer differ.
+
+```sh
+hf download mrm8488/bert-tiny-finetuned-squadv2 --revision 89ff7e027bc8f66536628ebe6b51c43bbc56f8a2 --include '*.json' --include 'model.safetensors' --include 'vocab.txt' --local-dir runs/bert-tiny
+python -m loops.qa_reference runs/musique runs/bert-tiny runs/qa1/bert.json
+```
+
+### Shared frozen encoder on MuSiQue-Ans
+
+Use the train and dev files above, CUDA with BF16 support, PyTorch 2.9.1
+and Transformers 4.57.3. Download the [MiniLM checkpoint](https://huggingface.co/deepset/minilm-uncased-squad2)
+including its uncased fast tokenizer. Use fresh output directories.
+
+```sh
+hf download deepset/minilm-uncased-squad2 --revision 934656cdda79824eabf503ed56e15c01ddbdbe3f --include 'model.safetensors' --include '*.json' --include 'vocab.txt' --local-dir runs/minilm
+python -m loops.contextual runs/musique runs/minilm runs/cache
+python -m loops.contextual runs/musique runs/minilm runs/swapped --shuffle
+python -m loops.context_reader runs/musique runs/cache runs/minilm runs/raw
+python -m loops.context_reader runs/musique runs/cache runs/minilm runs/norm --normalize
+for run in runs/raw runs/norm; do
+  python -m loops.context_reader runs/musique runs/swapped runs/minilm "$run" --evaluate "$run/shuffle"
+  python -m loops.context_reader runs/musique runs/cache runs/minilm "$run" --evaluate "$run/depths" --depths
+done
+```
+
+Every passage is paired with the question independently in overlapping
+512-token windows. The frozen encoder was fine-tuned on SQuAD2. Its QA
+head is discarded. All readers share the contextual states of every
+passage token in each batch. No supporting facts, retrieval or intermediate
+answers enter the model. The cache stores tokenized inputs and separate
+labels. Rebuild it when changing the data or tokenizer.
+
+The base reader uses a token projection, GELU and a span head. Other
+readers add a residual to the projection using 128 contiguous mean-pooled
+blocks per question. MLP processes blocks independently. Transformer uses
+two self-attention layers. TESSERA starts with four slots and four rounds.
+Successive variants add variable population (1–8), learned stopping and
+selective rereading of 32 blocks after the first read. Stopping selects an
+output while the dense trace still computes all rounds. `--normalize`
+applies parameter-free LayerNorm to each residual before addition.
+
+All readers use the same three seeds, shared-layer initialization, batch
+order and 3 × 592 AdamW updates. Select the epoch by marginal span loss
+on the last 32 shuffled training batches. Exclude overlapping IDs and
+questions from fitting. Train on matching spans up to 16 WordPieces,
+score every dev question against its aliases. Output rows contain ID,
+prediction, exact match, token F1 and selected rounds. Depth zero disables
+the residual on existing weights. Depths 1–4 override the stop decision.
+The substitution control rotates dev questions before tokenization and
+keeps documents and labels fixed. Equal updates do not imply equal FLOPs.
