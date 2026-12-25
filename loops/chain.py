@@ -122,14 +122,14 @@ def extrapolate(model, seed):
     return rows
 
 
-def run(output):
+def run(output, modes=MODES, build=Chain):
     output.mkdir(parents=True)
     for seed in (17, 29, 41):
         train = [data(50, seed*10000+i) for i in range(400)]
         test = data(2000, seed*10000+9999)
-        for mode in MODES:
+        for mode in modes:
             torch.manual_seed(seed)
-            m = Chain(mode)
+            m = build(mode)
             opt = torch.optim.AdamW(m.parameters(), lr=.003)
             for op, edges, labels, _ in train:
                 z = m(op, edges, terminal=True)
@@ -141,6 +141,7 @@ def run(output):
                 nn.utils.clip_grad_norm_(m.parameters(), 1.)
                 opt.step()
             row = evaluate(m.eval(), test)
+            row["trainable"] = sum(p.numel() for p in m.parameters() if p.requires_grad)
             if mode in ("transition", "shared"):
                 row["extrapolation"] = extrapolate(m, seed)
             (output/f"{seed}-{mode}.json").write_text(json.dumps(row, allow_nan=False))

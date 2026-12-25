@@ -51,3 +51,27 @@ def test_shared_weights_extend_past_training_depth():
     for mode in ("transition", "shared"):
         z = Chain(mode)(op, edges, 16)
         assert z.shape == (5, 16, 26, 2)
+
+
+def test_component_controls_keep_graph_messages_and_depth():
+    from loops.components import CASES, build
+
+    op, edges, _, query = data(5, 177)
+    flipped = op.clone()
+    flipped[..., :2] = op[..., :2].flip(-1)
+    torch.manual_seed(17)
+    reference = Chain("transition")
+    for case in CASES:
+        torch.manual_seed(17)
+        model = build(case)
+        z = model(op, edges)
+        torch.testing.assert_close(model.project(op.new_ones(1, 23)), reference.project(op.new_ones(1, 23)))
+        torch.testing.assert_close(z[0, :7, query[0]], model(flipped, edges)[0, :7, query[0]])
+        if case == "transition":
+            torch.testing.assert_close(z, reference(op, edges))
+        if case in ("always", "unrouted", "simple"):
+            _, gate, links = model.core.advance(torch.randn(16, 1, 8), torch.randn(16, 1, 8), False)
+            if case != "unrouted":
+                assert gate.all()
+            if case != "always":
+                assert not links.any()
