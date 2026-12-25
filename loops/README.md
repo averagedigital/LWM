@@ -349,3 +349,31 @@ Each MLP starts with `h = MLP(x)` and reuses its weights for
 between blocks. Population acts between workspace rounds, so the one-round
 reader never splits or merges. Only the final answer is supervised.
 Forced intermediate exits test the same weights at different depths.
+
+### Frozen answer verification
+
+Use the normalized four-round checkpoints and their `depths` outputs
+above. Keep the same tokenizer, data order and CUDA precision. Use new
+directories for the replay cache, trajectories and verifier weights.
+
+```sh
+python -m loops.contextual runs/musique runs/minilm runs/replay --replay
+python -m loops.verifier runs/musique runs/replay runs/minilm runs/norm runs/traces
+python -m loops.revisions runs/musique runs/traces runs/revisions
+```
+
+Replay checks every development answer and score against the original
+forced exits for the dynamic and stopping readers. Training trajectories
+retain source text and offsets for decoding. The verifier sees slot
+summaries, contextual span endpoints, span log probability, the margin
+over the next distinct start, length and round index. Labels are used
+only for learning and evaluation. Protect the caches as dataset copies.
+
+Each verifier regresses signed token F1 changes for all six ordered
+earlier/later comparisons per question. Three folds grouped by normalized
+question select the epoch count. The internal holdout selects the update
+threshold and a reference among fixed exits and maximum span confidence.
+The holdout may share answer strings with training. The scorer updates
+its saved answer only on a distinct prediction above threshold.
+All four rounds run even after a rejected update. Output JSON contains
+zero-based retained indices at each round, keyed by question order.
