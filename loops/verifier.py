@@ -53,8 +53,14 @@ def candidates(trace, data, meta):
     return features.transpose(0, 1).cpu(), answers
 
 
+def evidence_batch(blocks, meta, keep, ids):
+    if [meta[i]["name"] for i in keep] != ids:
+        raise ValueError("evidence and trajectory order disagree")
+    return blocks[keep].cpu()
+
+
 @torch.no_grad()
-def replay(data, cache, folder, weights, output):
+def replay(data, cache, folder, weights, output, evidence_for=None):
     from transformers import AutoModel
     train, held, skip, rows = split(data, cache)
     output.mkdir(parents=True)
@@ -62,7 +68,7 @@ def replay(data, cache, folder, weights, output):
                                         add_pooling_layer=False).eval().bfloat16().cuda()
     models = {}
     refs = {}
-    for kind in ("stop", "dynamic"):
+    for kind in (() if evidence_for else ("stop", "dynamic")):
         for seed in SEEDS:
             key = f"{seed}-{kind}"
             m = Model(kind, normalize=json.loads((weights/"config.json").read_text())["normalize"])
@@ -79,6 +85,9 @@ def replay(data, cache, folder, weights, output):
             x, meta = read_batch(path, skip, rows if phase != "dev" else None, encoder)
             keep = list(range(len(meta))) if phase == "dev" else x["labeled"].tolist()
             batch = {"ids": [meta[i]["name"] for i in keep]}
+            if evidence_for:
+                ids = torch.load(evidence_for/phase/path.name, weights_only=True)["ids"]
+                batch["blocks"] = evidence_batch(x["blocks"], meta, keep, ids).bfloat16()
             for key, model in models.items():
                 with torch.autocast("cuda", dtype=torch.bfloat16):
                     trace = model.trace(x)
@@ -108,6 +117,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("data", "cache", "folder", "weights", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--evidence-for", type=Path, help="cache input blocks for existing trajectories")
     torch.set_num_threads(2)
     torch.set_float32_matmul_precision("high")
     replay(**vars(parser.parse_args()))
