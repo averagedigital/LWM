@@ -41,9 +41,7 @@ def reviews(lines):
     return result
 
 
-def audio_data(path):
-    features, speakers, labels = [], [], []
-    window = torch.hann_window(256)
+def recordings(path):
     with ZipFile(path) as archive:
         for name in sorted(archive.namelist()):
             if not name.endswith(".wav"):
@@ -54,11 +52,18 @@ def audio_data(path):
                     raise ValueError("expected mono 8 kHz PCM16")
                 data = bytearray(wav.readframes(wav.getnframes()))
             signal = torch.frombuffer(data, dtype=torch.int16).float()
-            signal = signal/signal.abs().max().clamp_min(1)
-            spec = torch.stft(signal, 256, 80, window=window, return_complex=True)
-            features.append(F.adaptive_avg_pool2d(spec.abs().log1p()[None], (32, 32)))
-            speakers.append(speaker)
-            labels.append(int(digit))
+            yield signal, int(digit), speaker
+
+
+def audio_data(path):
+    features, speakers, labels = [], [], []
+    window = torch.hann_window(256)
+    for signal, digit, speaker in recordings(path):
+        signal = signal/signal.abs().max().clamp_min(1)
+        spec = torch.stft(signal, 256, 80, window=window, return_complex=True)
+        features.append(F.adaptive_avg_pool2d(spec.abs().log1p()[None], (32, 32)))
+        speakers.append(speaker)
+        labels.append(digit)
     if len(features) != 3000:
         raise ValueError("expected 3000 clips")
     return torch.stack(features), torch.tensor(labels), speakers
