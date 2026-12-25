@@ -547,3 +547,37 @@ seeds. The paired branching tests change only coefficient magnitudes.
 A CPU precision probe compares full and sign-only planning inputs with
 float32 and float64 execution. It keeps the original coefficients for
 execution and recomputes the reference in each precision.
+
+## Inducing an operator from examples
+
+Use fresh output directories on CUDA. The second command also requires
+the packed digit inputs from the graph diagnostics.
+
+```sh
+python -m loops.induction runs/induced
+python -m loops.induction_bench runs/induced runs/inputs.pt runs/induction_eval
+```
+
+A training task changes one of four coordinates by a signed linear and
+quadratic function of another coordinate. Evaluation holds out directed
+edges and a range of coefficient magnitudes. Only demonstration inputs
+and outputs enter `Generator.induce(x, y)`. Its result can be passed
+repeatedly to `apply_slot(slot, queries)` without the demonstrations.
+
+Both generators pool unordered examples. The edge model scores all
+coordinate pairs with shared weights and learns a basis for the update.
+The pooled control reads whole vectors. The least-squares reference knows
+the polynomial basis. Accuracy requires all coordinates within 0.1.
+Noise affects demonstration outputs only. Dense perturbations also change
+the target transformation.
+
+Separate heads estimate whether an induced operator will answer at least
+90% of a query batch correctly and whether parallel updates agree with
+sequential execution on at least 95% of queries. Compatible operators
+share a single sum of coefficients. Inverse evaluation uses the known
+residual form with a reversed sign.
+
+The digit transfer test restricts operations to signed addition on a
+seven-value grid. Image and speech classifiers convert demonstrations
+and new arguments into coordinates. Reported outputs are numeric.
+Swapped controls rotate the inferred slots between tasks.
