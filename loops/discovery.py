@@ -56,8 +56,13 @@ class Discovery(nn.Module):
     def induce(self,x,y,*,dense=False,prune=True):
         if x.ndim != 3 or x.shape != y.shape or x.size(1)<2 or x.size(2)<2:
             raise ValueError("expected matching demonstration batches")
+        features = self.basis(torch.cat((x,y),2).unsqueeze(-1))
+        return self.infer(x,y,features,dense=dense,prune=prune)
+
+    def infer(self,x,y,features,*,dense=False,prune=True):
         n,k,d = x.shape
-        a = self.basis(torch.cat((x,y),2).unsqueeze(-1)).flatten(2)
+        width = features.size(-1)
+        a = features.flatten(2)
         delta = (y-x).transpose(1,2).unsqueeze(-1)
         # Exclude both copies of the destination to prevent fitting y_i - x_i directly.
         allowed = (1-torch.eye(d,device=x.device)).repeat(1,2)
@@ -65,20 +70,20 @@ class Discovery(nn.Module):
         eye = torch.eye(k,device=x.device)
         energy = delta.square().mean(2)
         for i in range(4):
-            at = a.transpose(1,2)[:,None]*scale.repeat_interleave(2,2).unsqueeze(-1)
+            at = a.transpose(1,2)[:,None]*scale.repeat_interleave(width,2).unsqueeze(-1)
             w = at @ torch.linalg.solve(a[:,None]@at+.003*eye, delta)
             if dense or i==3:
                 break
-            power = w.view(n,d,2*d,2).square().sum(-1)
+            power = w.view(n,d,2*d,width).square().sum(-1)
             info = torch.stack(((power+1e-7).log(),(power/(power.sum(2,keepdim=True)+1e-7)),
                                 (energy+1e-7).log().expand_as(power)),-1)
             scale = allowed*self.route(info).squeeze(-1).clamp(-12,6).exp()
         if prune:
             # One operator slot per source version and destination, with a learned threshold.
-            norm = w.view(n,d,2*d,2).norm(dim=-1)
+            norm = w.view(n,d,2*d,width).norm(dim=-1)
             prob = ((norm-self.cutoff.exp())*40).sigmoid()
             keep = (prob>.5).float()+(prob-prob.detach())
-            w = w*keep.repeat_interleave(2,2).unsqueeze(-1)
+            w = w*keep.repeat_interleave(width,2).unsqueeze(-1)
         return w.squeeze(-1).transpose(1,2)
 
     def execute(self,w,q,rounds):
