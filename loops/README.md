@@ -505,3 +505,45 @@ chosen ordered segments are retained for execution. The number of planning
 states differs from the number of executable segments. Policy utility
 subtracts a per-segment penalty from accuracy. The oracle and best fixed
 utilities are retrospective diagnostics.
+
+## Learned operator boundaries
+
+Run both suites in fresh directories on CUDA.
+
+```sh
+python -m loops.boundary_bench runs/boundaries
+python -m loops.boundary_bench runs/boundary_transfer --transfer
+```
+
+A primitive is a signed matrix B acting as `x + f(x) B`. The controller
+observes only the accumulated and incoming matrices. A cut saves the
+current segment. A merge adds the matrices. Arguments arrive after
+compilation. All training chains have length eight.
+
+The analytical teacher supplies training decisions. The policy executes
+independently at test time. Classification metrics use teacher prefixes,
+while answer metrics use the policy's own decisions. The shared controllers
+pool per-coordinate scores by maximum or log-sum-exp. Reward training
+uses final accuracy minus 0.05 per retained segment, with either a fresh
+model or an imitation checkpoint. The transfer suite permutes coordinate
+names during imitation or provides individual coordinate conflict labels
+to the shared classifier.
+
+The fixed-budget comparison forces exactly half as many segments as
+operations. The MLP, two-token GRU and two-token Transformer use 1,570
+matrix multiply-accumulates per boundary each. This count excludes
+elementwise operations, biases and normalization. Latency covers
+compilation and batched application. Free-budget execution pads storage
+to input length, so segment counts measure logical usage only.
+
+Tests include a withheld ordered pair, reversed coordinates, sine in
+place of tanh and branching paths with new coefficients. The activation
+is supplied to the executor. These tests evaluate controller transfer
+given primitive matrices and a fixed merge rule.
+
+Use `python -m loops.boundary_bench runs/boundary_confirm --confirm` to
+repeat reward-only training of the smooth shared policy on five additional
+seeds. The paired branching tests change only coefficient magnitudes.
+A CPU precision probe compares full and sign-only planning inputs with
+float32 and float64 execution. It keeps the original coefficients for
+execution and recomputes the reference in each precision.
