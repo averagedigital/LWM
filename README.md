@@ -14,7 +14,9 @@ The [multimodal design](docs/manifesto.md#one-core-interchangeable-inputs-and-ou
 pairs interchangeable encoders and decoders with one recurrent core.
 The [image-question model](vision/reasoning.py) combines text and images
 in a fixed workspace. The [adaptive reference](vision/segmentation/model.py)
-uses one image and three independent outputs. Audio remains a research goal.
+uses one image and three independent outputs. The [spoken motion baseline](baseline/README.md)
+answers digit questions with a word, an image and a synthesized waveform.
+See the [comparison table](baseline/evidence.md) for measured tradeoffs.
 
 ## Inside the core
 
@@ -43,7 +45,7 @@ python -m pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Unit tests run on CPU. The training and evaluation scripts require CUDA.
+Unit tests and the spoken motion baseline run on CPU. The graph benchmark uses CUDA.
 To train the graph workspace with one seed and evaluate its checkpoints, run
 
 ```sh

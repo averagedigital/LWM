@@ -2,7 +2,8 @@
 
 ## Reference architecture
 
-The quality reference is the multi-output adaptive workspace implemented by
+The [spoken motion baseline](../baseline/README.md) uses learned tracks and two rounds.
+The segmentation reference is the multi-output adaptive workspace implemented by
 [Pets](../vision/segmentation/model.py). Use the `adaptive` configuration of
 [convergence](../vision/segmentation/convergence.py) for the
 [matched training protocol](../vision/segmentation/README.md#matched-training-steps).
