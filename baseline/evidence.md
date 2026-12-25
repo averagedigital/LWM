@@ -44,6 +44,31 @@ updated targets gave 81.76%. Both inputs matter in this controlled task.
 The crossing pair score varied from 11.94% to 38.06% by seed. The scenes
 reuse digit pairs, so the 4,320 decisions are correlated.
 
+## Recurrent depth
+
+[Video diagnostic](../loops/README.md#depth-diagnostics-on-cpu) on new crossing
+pairs with the same held-out question voices. The original weights were
+trained for two rounds. Report the fraction of clips with both text answers
+correct, averaged over 180 clips per seed.
+
+| Comparison | Observation | Decision |
+| --- | --- | --- |
+| − Extra inference rounds | Rounds 1, 2 and 8 scored 63.52%, 64.63% and 62.04%. Across consecutive rounds there were 17 repairs and 25 regressions. | Keep the two-round reference. |
+| ± Error attribution | One regression appeared immediately after population changes. The other 24 appeared after the recurrent update. Reusing the prior vote weights recovered none of those 24. One seed accounted for 20 of the 25. | Investigate state updates and sensitivity to initialization. |
+| − Depth training | Adapting for one step gave 66.85% at step one. At step eight, final-only training gave 65.93%, random depth 65.56%, uniform supervision 65.19% and the progress penalty 65.19%. | No replacement. Adaptation used frozen text logits as training supervision and only image inputs. |
+| − Answer selection | The learned correctness scorer and maximum confidence both scored 63.52% on the original model. A fixed depth chosen on validation scored 64.81%. | Do not add a verifier to this baseline. |
+| ± Track selection | At step two, single-question accuracy rose from 81.39% to 93.61% when supplied with the correct track index. | The baseline mixes the two tracks before iteration. The oracle uses information unavailable at inference. |
+
+[Graph controls](../loops/README.md#graph-depth-and-compute-controls) use
+a different model and different labels. They test propagation of intermediate
+results. The local model cannot access a terminal eight edges away in seven
+updates.
+
+| Comparison | Observation | Decision |
+| --- | --- | --- |
+| + Shared computation | On eight-level graphs, query accuracy was 95.00% for the shared MLP, 84.22% for untied blocks, 82.18% for the single-slot Transition, 55.43% for a wide local update and 51.83% for the global MLP. Matrix MACs differed by less than 0.4%. | Use both tied and untied depth controls. These models differ in latency and parameter count. |
+| + Longer chains | On fresh 16-level graphs the same Transition weights scored 58.20% at round 15, 82.87% at 16 and 84.47% at 20. Training used eight levels. | Evidence for length transfer under explicit routing. It does not establish iterative correction on video. |
+
 ## Updating the reference
 
 For this tracking comparison, require at least two percentage points of
