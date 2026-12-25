@@ -1,15 +1,16 @@
-[![TESSERA — three experimental architectures](docs/workspaces.svg)](#inside-the-core)
+[![TESSERA — one round of the adaptive core](docs/tessera.svg)](docs/modules.md#reference-architecture)
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#inside-the-core">Architecture</a> ·
+  <a href="docs/modules.md#reference-architecture">Architecture</a> ·
   <a href="#experiments">Experiments</a> ·
   <a href="docs/manifesto.md">Manifesto</a>
 </p>
 
 **Can a model infer a computation from examples and reuse it on new inputs?**
-TESSERA studies this question with small recurrent models. Each row above
-has its own training protocol and checkpoints.
+TESSERA studies this question with small recurrent models. The diagram above shows
+one round of the adaptive segmentation model. The operator and spoken motion
+models have separate training protocols and checkpoints.
 
 ## Inside the core
 
