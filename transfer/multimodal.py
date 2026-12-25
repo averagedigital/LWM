@@ -98,10 +98,7 @@ def loss(model, h, y, images, sounds, align):
     return total
 
 
-def train(images, labels, sounds, digits, seed, align):
-    torch.manual_seed(seed)
-    model = Model()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=.002)
+def batches(images, labels, sounds, digits, seed):
     rng = torch.Generator().manual_seed(seed)
     pictures, utterances = groups(labels), groups(digits)
     for _ in range(400):
@@ -112,7 +109,15 @@ def train(images, labels, sounds, digits, seed, align):
         frames = torch.where(q[:, None].bool(), frames.flip(1), frames)
         video = images[sample(pictures, frames, rng)]
         x = images[sample(pictures, y, rng)]
-        s = sounds[sample(utterances, y, rng)]
+        ids = sample(utterances, y, rng)
+        yield y, x, sounds[ids], video, q, ids
+
+
+def train(images, labels, sounds, digits, seed, align):
+    torch.manual_seed(seed)
+    model = Model()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=.002)
+    for y, x, s, video, q, _ in batches(images, labels, sounds, digits, seed):
         evidence = torch.cat((model.word(y), model.visual(x), model.listen(s), model.video(video, q)))
         h, _ = model(evidence)
         error = loss(model, h.view(4, len(y), 64), y, x, s.flatten(1), align)
