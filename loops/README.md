@@ -581,3 +581,35 @@ The digit transfer test restricts operations to signed addition on a
 seven-value grid. Image and speech classifiers convert demonstrations
 and new arguments into coordinates. Reported outputs are numeric.
 Swapped controls rotate the inferred slots between tasks.
+
+## Variable-width operator discovery
+
+Prepare the [numeric workspace checkpoints](../baseline/README.md#operator-workspace)
+and the digit adapter inputs. Run on CUDA with a new output directory.
+
+```sh
+python -m loops.graph_observe data runs/inputs.pt
+python -m loops.discovery_bench runs/workspace runs/inputs.pt runs/discovery
+```
+
+[Discovery](discovery.py) fits residual updates on learned scalar features.
+It starts with every off-diagonal connection between coordinates, without
+enumerating subsets of sources. A shared network reweights a ridge fit
+three times. A learned threshold masks groups of coefficients. The dense
+control trains separately with one fit and the same threshold mechanism.
+The ridge intervention uses one fit on the evaluated model's own features
+without pruning. Compute differs between variants.
+
+Training uses widths 4–6 and single updates, chains, forks and two-parent
+joins. Tests include parallel updates, diamonds, many-to-one joins, widths
+8 and 12, and two held-out function families. Only demonstration pairs
+enter induction. Execution starts from fresh queries and uses width minus
+one rounds. Each query must be within 0.1 on every coordinate. The graph
+trace is used only for metrics. Slot counts group initial and recurrent
+coefficients by ordered source and destination. Exact edge recovery also
+requires the correct endpoints. Storage and execution remain dense.
+
+The digit test uses the same discrete signed-addition protocol as operator
+induction. The frozen processor receives classifier predictions and returns
+numeric answers. Check clean inputs and shuffled programs before attributing
+errors to a modality.
