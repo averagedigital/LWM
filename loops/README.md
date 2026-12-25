@@ -474,3 +474,34 @@ separated by more than 0.2 and are null for empty comparisons.
 Timing includes preparation in both batched and sequential totals.
 Bytes measure only the retained tensor. Digit classifiers supply individual
 argument coordinates for the frozen input-transfer test.
+
+## Composition and storage controls
+
+```sh
+python -m loops.composition runs/operators runs/composition
+python -m loops.operator_policy runs/composition runs/policy
+```
+
+Use the unregularized checkpoints from the delayed-argument experiment.
+The linear continuation runs compare joint updates, frozen primitive
+embeddings and decoder, and an additional associativity loss. Structured
+controls fit individual actions by least squares on single-action data.
+The nonlinear task adds or subtracts the hyperbolic tangent of one
+coordinate from its neighbor.
+
+Each nonlinear slot implements `x A + tanh(x) B`. The approximate product
+substitutes the original nonlinear features for the intermediate ones.
+The hybrid adds a learned correction to the coefficients. The bounded
+control assumes input coordinates in [-1, 1] and tests an analytical
+local error bound before extending a segment. It also measures uniform
+segments with the same per-program count. The local threshold does not
+guarantee a bound on the final answer.
+
+The policy learns from eight-operation programs. It scores balanced,
+left and right reductions at one, two, four and eight retained segments.
+It receives eight preliminary operator states before any arguments.
+The dynamic variant applies Population to the planning states. Only the
+chosen ordered segments are retained for execution. The number of planning
+states differs from the number of executable segments. Policy utility
+subtracts a per-segment penalty from accuracy. The oracle and best fixed
+utilities are retrospective diagnostics.
